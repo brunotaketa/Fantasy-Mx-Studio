@@ -280,6 +280,11 @@ function makeSpec(brand, m) {
     lat: atv ? 1.1 : 1, air: { mini: 1.1, cross: 1, enduro: .9, trilha: .8, bigtrail: .6, atv: .7 }[cat], rpmMax: two ? 13000 : 11500 };
   sp.P = kw * 1000 * .82; sp.Fmax = M * 9.81 * (atv ? .8 : .95); sp.k = (M * 9.81 / 2) / (travel * .32); sp.c0 = (M * 9.81 / 2) / sp.k;
   sp.aY = sp.axY + travel - sp.c0; sp.dc = 2 * .32 * Math.sqrt(sp.k * M / 2); sp.dr = sp.dc * 1.4; sp.I = M * Math.pow(.56 * scale, 2);
+  /* suspensão traseira mais alta e com mais curso (como nas motos de motocross); quadriciclo continua igual */
+  sp.tr = atv ? travel : travel * 1.2; sp.kr = atv ? sp.k : sp.k / 1.2; sp.c0r = (M * 9.81 / 2) / sp.kr; sp.aYr = atv ? sp.aY : sp.aY - .07 * scale;
+  sp.dcr = 2 * .32 * Math.sqrt(sp.kr * M / 2); sp.drr = sp.dcr * 1.4;
+  sp.drop = (sp.aY - travel + sp.c0) - (sp.aYr - sp.tr + sp.c0r); sp.rake = Math.atan2(sp.drop, sp.wb);
+  sp.W = [{ t: sp.tr, k: sp.kr, aY: sp.aYr, dc: sp.dcr, dr: sp.drr, c0: sp.c0r }, { t: sp.travel, k: sp.k, aY: sp.aY, dc: sp.dc, dr: sp.dr, c0: sp.c0 }];
   sp.landV = { mini: 13, cross: 15, enduro: 14, trilha: 11, bigtrail: 9.5, atv: 12 }[cat];
   return sp;
 }
@@ -737,7 +742,7 @@ function xbPose(V, hip, sh, hd, ta) {
   V.headM.position.copy(rr.worldToLocal(B.head.getWorldPosition(new V3()))).add(new V3(.02, .1, 0));
 }
 function setSusp(V, ext0, ext1, spin0, spin1) {
-  const sp = V.sp, sc = sp.atv ? 1 : sp.scale, er = (sp.c0 - (sp.travel - ext0)) / sc, ef = (sp.c0 - (sp.travel - ext1)) / sc;
+  const sp = V.sp, sc = sp.atv ? 1 : sp.scale, er = (sp.aY - sp.travel + sp.c0 - sp.aYr + ext0) / sc, ef = (sp.c0 - (sp.travel - ext1)) / sc;
   if (!sp.atv) {
     const ra = V.restR.clone().add(new V3(0, -er, 0)); V.wheels[0].position.copy(ra); V.wheels[0].rotation.z = spin0;
     V.forkLow.position.copy(V.restF.clone().addScaledVector(V.forkDir, ef / Math.abs(V.forkDir.y))); V.wheels[1].rotation.z = spin1;
@@ -754,16 +759,16 @@ function plStep(dt) {
   fwd.set(cy * cpp, spp, -sy * cpp); upv.set(-cy * spp, cpp, sy * spp); right.set(sy, 0, cy); flatF.set(cy, 0, -sy);
   F.set(0, -m * 9.81, 0); let tq = 0;
   for (let i = 0; i < 2; i++) {
-    const lx = i ? sp.wb / 2 : -sp.wb / 2; A.copy(pl.pos).addScaledVector(fwd, lx).addScaledVector(upv, sp.aY);
+    const w = sp.W[i], lx = i ? sp.wb / 2 : -sp.wb / 2; A.copy(pl.pos).addScaledVector(fwd, lx).addScaledVector(upv, w.aY);
     const gy = height(A.x, A.z), ext = A.y - gy - sp.r;
-    if (ext < sp.travel) {
-      const c = sp.travel - ext, cv = (c - pl.c[i]) / dt; let Fs = sp.k * c + (cv > 0 ? sp.dc : sp.dr) * cv;
-      if (c > sp.travel) Fs += sp.k * 25 * (c - sp.travel) + sp.dc * 4 * Math.max(0, cv);
+    if (ext < w.t) {
+      const c = w.t - ext, cv = (c - pl.c[i]) / dt; let Fs = w.k * c + (cv > 0 ? w.dc : w.dr) * cv;
+      if (c > w.t) Fs += w.k * 25 * (c - w.t) + w.dc * 4 * Math.max(0, cv);
       Fs = Math.max(0, Fs); const n = normalAt(A.x, A.z, pl.n[i]); pl.cp[i].set(A.x, gy, A.z);
       F.addScaledVector(n, Fs); arm.subVectors(pl.cp[i], pl.pos); cr.crossVectors(arm, tv.copy(n).multiplyScalar(Fs)); tq += cr.dot(right);
       pl.c[i] = c; pl.gnd[i] = Fs > 0; pl.N[i] = Fs;
     } else { pl.c[i] = 0; pl.gnd[i] = false; pl.N[i] = 0; }
-    pl.ext[i] = clamp(ext, 0, sp.travel);
+    pl.ext[i] = clamp(ext, 0, w.t);
   }
   const grounded = pl.gnd[0] || pl.gnd[1], vf = pl.vel.dot(flatF), vl = pl.vel.dot(right);
   const onTrack = Math.abs(pl.d) < TR.W / 2 + 2, mu = (onTrack ? TD.mu : .75) * (RD.grip || 1), rr = onTrack ? TD.rr : .06, drive = state === 'run' && !crashed;
@@ -862,11 +867,11 @@ function botTick(b, dt) {
   const target = b.air > .1 ? Math.atan2(b.vy, b.v) * .6 : Math.atan(slope);
   b.pitch = lerp(b.pitch || 0, target, Math.min(1, dt * 6));
   if (b.air > .3 && !b.sp.atv) b.whip = lerp(b.whip, Math.sin(b.air * 3) * .7 * (b.air < .9 ? 1 : 0), dt * 5); else b.whip *= .9;
-  const V = b.V, p = trackPos(b.s, b.d, V.root.position); p.y = b.y + b.sp.r - b.sp.axY;
-  V.root.rotation.order = 'YZX'; V.root.rotation.set(-sArr(TR.kap, b.s) * b.v * b.v / 9.81 * .08, trackYaw(b.s), b.pitch);
+  const V = b.V, p = trackPos(b.s, b.d, V.root.position); p.y = b.y + b.sp.r - b.sp.axY + b.sp.drop / 2;
+  V.root.rotation.order = 'YZX'; V.root.rotation.set(-sArr(TR.kap, b.s) * b.v * b.v / 9.81 * .08, trackYaw(b.s), b.pitch - b.sp.rake);
   V.root.rotation.x = clamp(-Math.atan(b.v * b.v * sArr(TR.kap, b.s) / 9.81), -.8, .8) * (b.sp.atv ? .15 : 1);
   V.vis.rotation.set(b.whip * 1.1, b.whip * .45, 0);
-  setSusp(V, b.sp.travel - b.sp.c0 - b.susp, b.sp.travel - b.sp.c0 - b.susp, b.spin, b.spin);
+  setSusp(V, b.sp.tr - b.sp.c0r - b.susp, b.sp.travel - b.sp.c0 - b.susp, b.spin, b.spin);
   poseRider(V, 0, .04 + b.susp * .5, null, 0);
 }
 
@@ -874,7 +879,7 @@ function botTick(b, dt) {
 let raceT = 0, countT = 0, lapStart = 0, laps = 3, lap = 0, half = false, bestLap = null, crashT = 0, freeT = 120, results = null, shake = 0, lastS = 0, rag = null;
 function placePlayer(s, d) {
   const sp = SP; trackPos(s, d, pl.pos); const yaw = trackYaw(s), slope = Math.atan((trackH(s + .7, d) - trackH(s - .7, d)) / 1.4);
-  pl.yaw = yaw; pl.pitch = slope; pl.pr = 0; pl.vel.set(0, 0, 0); pl.roll = 0; pl.whip = 0; pl.c = [sp.c0, sp.c0]; pl.air = 0; pl.airRot = 0; pl.gear = 0;
+  pl.yaw = yaw; pl.pitch = slope; pl.pr = 0; pl.vel.set(0, 0, 0); pl.roll = 0; pl.whip = 0; pl.c = [sp.c0r, sp.c0]; pl.air = 0; pl.airRot = 0; pl.gear = 0;
   pl.pos.y = trackH(s, d) + sp.r - sp.axY + .05; pl.s = s; pl.d = d; lostTricks();
 }
 function startGame(md) {
