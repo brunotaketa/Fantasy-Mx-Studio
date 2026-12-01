@@ -417,7 +417,8 @@ const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !matchMedia('(
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .82;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, .1, 1600);
-const QUAL = { low: { pr: () => Math.min(1, devicePixelRatio) * .75, sh: 1024, trees: 140, crowd: 0 }, mid: { pr: () => Math.min(1.25, devicePixelRatio), sh: 2048, trees: 320, crowd: 160 }, high: { pr: () => Math.min(2, devicePixelRatio), sh: 2048, trees: 520, crowd: 320 }, '4k': { pr: () => clamp(Math.max(devicePixelRatio, 3840 / innerWidth), 1, 4), sh: 4096, trees: 760, crowd: 420 }, '8k': { pr: () => clamp(Math.max(devicePixelRatio, 7680 / innerWidth), 1, 10), sh: 4096, trees: 900, crowd: 420 } };
+const PERF = { scale: 1, slow: 0, step: 0, noShadow: false, noPost: false };
+const QUAL = { low: { pr: () => Math.min(1, devicePixelRatio) * .6 * PERF.scale, sh: 512, trees: 90, crowd: 0 }, mid: { pr: () => Math.min(1.25, devicePixelRatio) * PERF.scale, sh: 2048, trees: 320, crowd: 160 }, high: { pr: () => Math.min(2, devicePixelRatio) * PERF.scale, sh: 2048, trees: 520, crowd: 320 }, '4k': { pr: () => clamp(Math.max(devicePixelRatio, 3840 / innerWidth), 1, 4) * PERF.scale, sh: 4096, trees: 760, crowd: 420 }, '8k': { pr: () => clamp(Math.max(devicePixelRatio, 7680 / innerWidth), 1, 10), sh: 4096, trees: 900, crowd: 420 } };
 const GLMAX = (() => { try { const g = renderer.getContext(); return Math.min(g.getParameter(g.MAX_RENDERBUFFER_SIZE), g.getParameter(g.MAX_VIEWPORT_DIMS)[0]); } catch { return 4096; } })();
 function resize() { const q = QUAL[save.q] || QUAL.high; renderer.setPixelRatio(Math.min(q.pr(), GLMAX / Math.max(innerWidth, innerHeight))); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); const w = Math.round(innerWidth * renderer.getPixelRatio()), h = Math.round(innerHeight * renderer.getPixelRatio()); $('#resInfo').textContent = 'Resolução de desenho agora: ' + w + ' × ' + h + ' pixels' + (save.q === '8k' && w < 7600 ? ' (o máximo que a placa de vídeo deste aparelho aceita).' : '.') + (save.q === '8k' ? ' O 8K exige um computador muito forte; se travar, volte para 4K.' : ''); }
 addEventListener('resize', resize);
@@ -567,7 +568,7 @@ function buildVehicle(sp, rider, ghost) {
   const br = BRANDS.find(b => b.id === sp.brand.id) || sp.brand, root = new THREE.Group(), vis = new THREE.Group(); root.add(vis); vis.scale.setScalar(sp.atv ? 1 : sp.scale);
   const mC = M(br.col, .32, .05), mS = M(br.sec, .38, .05), mBlack = M('#18191c', .7), mTire = M('#141414', .95), mMet = M('#b9bec6', .3, .8), mGold = M('#d7a43c', .35, .7), mPlate = M('#f2f2f2', .5);
   const plateBg = br.col === '#f4f4f4' ? br.sec : '#f2f2f2', plateFg = br.col === '#f4f4f4' ? '#ffffff' : '#111111', numT = numberTex(rider.num, plateBg, plateFg);
-  const V = { root, vis, sp, wheels: [], parts: {} };
+  const V = { root, vis, sp, wheels: [], parts: {}, rider };
   if (!sp.atv) {
     const cat = sp.cat, big = cat === 'bigtrail', low = cat === 'trilha';
     const wr = wheel(.35, false, mTire, mMet), wf = wheel(.37, false, mTire, mMet); vis.add(wr);
@@ -665,12 +666,56 @@ function poseRider(V, lean, crouch, tk, tkb) {
   const fl = L3(V.pegs[0], t && t.fl), fr = L3(V.pegs[1], t && t.fr), hl = L3(V.grips[0], t && t.hl), hr = L3(V.grips[1], t && t.hr);
   const dir = new V3(Math.sin(ta), Math.cos(ta), 0), sh = hip.clone().addScaledVector(dir, .52), hd = sh.clone().addScaledVector(dir, .1).add(new V3(.05, .14, 0));
   const kp = new V3(...(t && t.kp && k > .5 ? t.kp : [1, .2, 0])), L = V.limbs;
-  [[-1, fl, L.thighL, L.shinL, V.bootL], [1, fr, L.thighR, L.shinR, V.bootR]].forEach(([sd, ft, th, sn, bt]) => { const hp = hip.clone().add(new V3(0, 0, sd * .11)); const [kn, end] = ik(hp, ft, .46, .46, kp.clone().add(new V3(0, 0, sd * .35))); seg(th, hp, kn); seg(sn, kn, end); bt.position.copy(end).add(new V3(.05, -.02, 0)); V.joints[sd < 0 ? 'kneeL' : 'kneeR'].position.copy(kn); });
-  [[-1, hl, L.upL, L.loL, V.gloveL], [1, hr, L.upR, L.loR, V.gloveR]].forEach(([sd, hd2, up, lo, gl]) => { const s = sh.clone().add(new V3(0, 0, sd * .2)); const [el, end] = ik(s, hd2, .32, .32, new V3(-.3, -.15, sd)); seg(up, s, el); seg(lo, el, end); gl.position.copy(end); V.joints[sd < 0 ? 'elL' : 'elR'].position.copy(el); V.joints[sd < 0 ? 'shL' : 'shR'].position.copy(s); });
+  [[-1, fl, L.thighL, L.shinL, V.bootL], [1, fr, L.thighR, L.shinR, V.bootR]].forEach(([sd, ft, th, sn, bt]) => { const hp = hip.clone().add(new V3(0, 0, sd * .11)); const [kn, end] = ik(hp, ft, .46, .46, kp.clone().add(new V3(0, 0, sd * .35))); if (V.xb) V.xb.t[sd < 0 ? 'L' : 'R'].leg = [kn, end]; seg(th, hp, kn); seg(sn, kn, end); bt.position.copy(end).add(new V3(.05, -.02, 0)); V.joints[sd < 0 ? 'kneeL' : 'kneeR'].position.copy(kn); });
+  [[-1, hl, L.upL, L.loL, V.gloveL], [1, hr, L.upR, L.loR, V.gloveR]].forEach(([sd, hd2, up, lo, gl]) => { const s = sh.clone().add(new V3(0, 0, sd * .2)); const [el, end] = ik(s, hd2, .32, .32, new V3(-.3, -.15, sd)); if (V.xb) V.xb.t[sd < 0 ? 'L' : 'R'].arm = [el, end]; seg(up, s, el); seg(lo, el, end); gl.position.copy(end); V.joints[sd < 0 ? 'elL' : 'elR'].position.copy(el); V.joints[sd < 0 ? 'shL' : 'shR'].position.copy(s); });
   seg(L.torso, hip, sh); V.hips.position.copy(hip);
   V.chest.position.copy(hip.clone().lerp(sh, .62)).add(new V3(Math.cos(ta) * .08, -Math.sin(ta) * .08, 0)); V.chest.rotation.set(0, 0, -ta);
   V.neck.position.copy(sh).addScaledVector(dir, .05); V.neck.rotation.set(Math.PI / 2, 0, 0); V.neck.rotateX(-ta); V.headM.position.copy(hd); V.headM.rotation.z = -ta * .35;
   V.backNum.position.copy(hip.clone().lerp(sh, .6)).addScaledVector(new V3(-Math.cos(ta), Math.sin(ta), 0), .16); V.backNum.rotation.set(0, -Math.PI / 2, ta);
+  if (V.xb) xbPose(V, hip, sh, hd, ta);
+}
+/* ================= Piloto realista: X Bot (personagem do Mixamo, exemplos do Three.js) ================= */
+const XB = { gltf: null, loading: null };
+function loadXbot() {
+  if (XB.loading) return XB.loading;
+  XB.loading = (async () => {
+    if (!THREE.GLTFLoader) await loadJs('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js');
+    if (!THREE.SkeletonUtils) await loadJs('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js');
+    let url = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/models/gltf/Xbot.glb';
+    try { const art = await artFor('piloto'), g = art && art.find(f => /\.glb$/i.test(f.name)); if (g) url = g.url; } catch { }
+    XB.gltf = await new Promise((res, rej) => new THREE.GLTFLoader().load(url, res, undefined, rej));
+    return XB.gltf;
+  })().catch(() => null);
+  return XB.loading;
+}
+const xbWanted = bot => save.q !== 'low' && (!bot || ['high', '4k', '8k'].includes(save.q));
+function attachXbot(V, bot) {
+  if (!XB.gltf || V.xb || !xbWanted(bot) || !THREE.SkeletonUtils) return;
+  const rd = V.rider, model = THREE.SkeletonUtils.clone(XB.gltf.scene), bone = n => model.getObjectByName('mixamorig' + n) || model.getObjectByName('mixamorig:' + n);
+  const B = { hips: bone('Hips'), neck: bone('Neck'), head: bone('Head'), top: bone('HeadTop_End'), armL: bone('LeftArm'), foreL: bone('LeftForeArm'), handL: bone('LeftHand'), armR: bone('RightArm'), foreR: bone('RightForeArm'), handR: bone('RightHand'), upL: bone('LeftUpLeg'), legL: bone('LeftLeg'), footL: bone('LeftFoot'), upR: bone('RightUpLeg'), legR: bone('RightLeg'), footR: bone('RightFoot'), toeL: bone('LeftToeBase'), toeR: bone('RightToeBase') };
+  if (Object.values(B).some(b => !b)) return;
+  const mJ = new THREE.MeshStandardMaterial({ color: CL(rd.jersey), roughness: .7, skinning: true }), mA = new THREE.MeshStandardMaterial({ color: CL(rd.acc || '#222'), roughness: .6, skinning: true });
+  model.traverse(o => { if (o.isSkinnedMesh || o.isMesh) { o.material = /joint/i.test(o.material && o.material.name || o.name) ? mA : mJ; o.castShadow = true; o.frustumCulled = false; } });
+  model.rotation.y = Math.PI / 2; V.riderRoot.add(model); model.updateMatrixWorld(true);
+  const w = new V3(), a = B.top.getWorldPosition(new V3()), f = B.toeL.getWorldPosition(new V3()), hgt = a.distanceTo(f) / V.vis.scale.x; model.scale.setScalar(model.scale.x * 1.74 / Math.max(.2, hgt)); model.updateMatrixWorld(true);
+  const off = V.riderRoot.worldToLocal(B.hips.getWorldPosition(w)).sub(V.riderRoot.worldToLocal(model.getWorldPosition(new V3())));
+  const bind = new Map(); model.traverse(o => { if (o.isBone) bind.set(o, o.quaternion.clone()); });
+  V.xb = { model, B, off, bind, t: { L: {}, R: {} } };
+  Object.values(V.limbs).forEach(m => m.visible = false); Object.values(V.joints).forEach(m => m.visible = false); [V.hips, V.neck, V.chest, V.backNum].forEach(m => m.visible = false);
+}
+const _xa = new V3(), _xb = new V3(), _xc = new V3(), _xq = new THREE.Quaternion(), _xw = new THREE.Quaternion(), _xp = new THREE.Quaternion();
+function xbAim(bone, child, tw) { bone.getWorldPosition(_xa); child.getWorldPosition(_xb); _xb.sub(_xa); _xc.copy(tw).sub(_xa); if (_xb.lengthSq() < 1e-10 || _xc.lengthSq() < 1e-10) return; _xq.setFromUnitVectors(_xb.normalize(), _xc.normalize()); bone.getWorldQuaternion(_xw).premultiply(_xq); bone.parent.getWorldQuaternion(_xp); bone.quaternion.copy(_xp.invert().multiply(_xw)); bone.updateMatrixWorld(true); }
+function xbPose(V, hip, sh, hd, ta) {
+  const X = V.xb, B = X.B, rr = V.riderRoot, W = v => rr.localToWorld(v.clone());
+  X.bind.forEach((q, b) => b.quaternion.copy(q)); X.model.position.copy(hip).sub(X.off); X.model.updateMatrixWorld(true);
+  xbAim(B.hips, B.neck, W(sh));
+  for (const [s, up, lg, ft, toe, arm, fo, hn] of [['L', B.upL, B.legL, B.footL, B.toeL, B.armL, B.foreL, B.handL], ['R', B.upR, B.legR, B.footR, B.toeR, B.armR, B.foreR, B.handR]]) {
+    const T = X.t[s]; if (!T.leg || !T.arm) continue;
+    xbAim(up, lg, W(T.leg[0])); xbAim(lg, ft, W(T.leg[1])); xbAim(ft, toe, W(T.leg[1].clone().add(new V3(.25, -.05, 0))));
+    xbAim(arm, fo, W(T.arm[0])); xbAim(fo, hn, W(T.arm[1]));
+  }
+  xbAim(B.neck, B.top, W(hd.clone().add(new V3(.04, .25, 0))));
+  V.headM.position.copy(rr.worldToLocal(B.head.getWorldPosition(new V3()))).add(new V3(.02, .1, 0));
 }
 function setSusp(V, ext0, ext1, spin0, spin1) {
   const sp = V.sp, sc = sp.atv ? 1 : sp.scale, er = (sp.c0 - (sp.travel - ext0)) / sc, ef = (sp.c0 - (sp.travel - ext1)) / sc;
@@ -781,7 +826,7 @@ function makeBots(n) {
   const pool = RIDERS.filter(r => r.id !== RD.id), cat = SP.cat === 'atv' ? ['atv'] : SP.cat === 'mini' ? ['mini'] : ['cross', 'enduro'];
   const models = ALL.filter(s => cat.includes(s.cat) && s.name !== SP.name);
   for (let i = 0; i < n; i++) {
-    const sp = models[(i * 3 + 1) % models.length], rd = pool[i % pool.length], V = buildVehicle(sp, rd); scene.add(V.root);
+    const sp = models[(i * 3 + 1) % models.length], rd = pool[i % pool.length], V = buildVehicle(sp, rd); scene.add(V.root); attachXbot(V, true);
     bots.push({ V, sp, rd, s: 0, d: 0, dT: 0, v: 0, y: 0, vy: 0, air: 0, lap: 0, fin: null, skill: .8 + (i % 4) * .045 + Math.random() * .04, whip: 0, wt: 0, sp0: 0, susp: 0, spin: 0 });
   }
 }
@@ -815,7 +860,7 @@ function placePlayer(s, d) {
 }
 function startGame(md) {
   mode = md; SP = curSpec(); RD = curRider(); laps = +save.laps || 3;
-  if (PV) scene.remove(PV.root); PV = buildVehicle(SP, RD); scene.add(PV.root);
+  if (PV) scene.remove(PV.root); PV = buildVehicle(SP, RD); scene.add(PV.root); attachXbot(PV);
   makeBots(md === 'race' ? +save.bots : 0);
   const n = bots.length + 1, lanes = []; for (let i = 0; i < n; i++) lanes.push((i - (n - 1) / 2) * Math.min(SP.atv ? 2 : 1.5, 11 / n));
   const mine = Math.floor(n / 2); bots.forEach((b, i) => { const ln = lanes[i < mine ? i : i + 1]; b.s = 6; b.d = b.dT = ln; b.y = trackH(6, ln); b.v = 0; b.lap = 0; b.fin = null; b.pitch = 0; b.wt = 6 + Math.random() * 2; });
@@ -872,9 +917,9 @@ let rutT = 0;
 function marksTick(dt) {
   const dry = TD.id !== 'pantano', vP = pl.vel.length();
   if (state === 'run' || state === 'crash' || state === 'done') { for (let i = 0; i < 2; i++) if (pl.gnd[i]) { const q = near(pl.cp[i].x, pl.cp[i].z); if (q) rutDig(q.s, q.d, .0095 * vP * dt * (i ? .7 : 1) * (1 + pl.wspin * 4 + (i ? pl.brkF : pl.brkR) * 1.5) * (TD.id === 'dunas' ? 1.6 : TD.id === 'pantano' ? 1.3 : 1)); }
-    bots.forEach(b => { if (b.air === 0 && b.v > 2) { rutDig(b.s - b.sp.wb / 2, b.d, .008 * b.v * dt); rutDig(b.s + b.sp.wb / 2, b.d, .005 * b.v * dt); } if (dry && b.air === 0 && b.v > 7 && Math.random() < .55) { const p = b.V.root.position, y = trackYaw(b.s); dust({ x: p.x - Math.cos(y) * .8, y: p.y - .55, z: p.z + Math.sin(y) * .8 }, 1, 1.2, null); } });
-    if (dry && pl.gnd[0] && vP > 6 && Math.random() < .7) dust(pl.cp[0], 1, 1.2, null); }
-  rutT -= dt; if (rutT <= 0) { rutT = save.q === 'low' ? .3 : .15; rutFlush(); }
+    bots.forEach(b => { if (b.air === 0 && b.v > 2) { rutDig(b.s - b.sp.wb / 2, b.d, .008 * b.v * dt); rutDig(b.s + b.sp.wb / 2, b.d, .005 * b.v * dt); } if (dry && b.air === 0 && b.v > 7 && Math.random() < (save.q === 'low' ? .15 : .55)) { const p = b.V.root.position, y = trackYaw(b.s); dust({ x: p.x - Math.cos(y) * .8, y: p.y - .55, z: p.z + Math.sin(y) * .8 }, 1, 1.2, null); } });
+    if (dry && pl.gnd[0] && vP > 6 && Math.random() < (save.q === 'low' ? .3 : .7)) dust(pl.cp[0], 1, 1.2, null); }
+  rutT -= dt; if (rutT <= 0) { rutT = save.q === 'low' ? .8 : .15; rutFlush(); }
   const v = Math.abs(pl.vel.dot(flatF)); markD += v * dt;
   if (markD > .3 && state !== 'menu') { const ln = Math.min(4, markD / .3); markD = 0; if (pl.gnd[0]) addMark(pl.cp[0].x, pl.cp[0].z, pl.yaw, pl.wspin > .08 || pl.skid || pl.slipA > .25 ? 1.5 : 1, ln); if (pl.gnd[1]) addMark(pl.cp[1].x, pl.cp[1].z, pl.yaw, .9, ln); }
   if (pl.gnd[0] && pl.thr > .35 && v > 1.5 && state === 'run') { const back = new V3(-Math.cos(pl.yaw), 0, Math.sin(pl.yaw)); clods(pl.cp[0], back, 1 + Math.round(pl.wspin * 6 + pl.thr), 2 + v * .2 + pl.wspin * 8); }
@@ -973,9 +1018,9 @@ function renderGarage() {
 }
 function renderRiders() { const box2 = $('#rlist'); box2.innerHTML = ''; RIDERS.forEach(r => { const c = document.createElement('button'); c.type = 'button'; c.className = 'card' + (r.id === save.rider ? ' on' : ''); c.style.setProperty('--bc', r.jersey); const b = document.createElement('b'); b.textContent = '#' + r.num + ' ' + r.name; const s1 = document.createElement('small'); s1.textContent = r.from; const s2 = document.createElement('small'); s2.textContent = r.perk; c.append(b, s1, s2); c.onclick = () => { save.rider = r.id; store(); previewVehicle(); renderRiders(); }; box2.appendChild(c); }); }
 function renderTracks() { const box2 = $('#tlist'); box2.innerHTML = ''; TRACKS.forEach(t => { const c = document.createElement('button'); c.type = 'button'; c.className = 'card' + (t.id === save.track ? ' on' : ''); c.style.setProperty('--bc', t.dirt); const b = document.createElement('b'); b.textContent = t.name; const s1 = document.createElement('small'); s1.textContent = t.surf + '. ' + t.desc; const s2 = document.createElement('small'); const bests = Object.keys(save.best).filter(k => k.startsWith(t.id + '|')).map(k => save.best[k]); s2.textContent = 'Melhor volta: ' + (bests.length ? fmt(Math.min(...bests)) : '—') + ' · Freestyle: ' + (save.bestFree[t.id] || 0).toLocaleString('pt-BR') + ' pts'; c.append(b, s1, s2); c.onclick = () => { if (save.track !== t.id) { save.track = t.id; store(); buildWorld(); previewVehicle(); } renderTracks(); }; box2.appendChild(c); }); }
-function previewVehicle() { SP = curSpec(); RD = curRider(); if (PV) scene.remove(PV.root); PV = buildVehicle(SP, RD); scene.add(PV.root); bots.forEach(b => scene.remove(b.V.root)); bots = []; placePlayer(6, 0); applyPose(0); }
+function previewVehicle() { SP = curSpec(); RD = curRider(); if (PV) scene.remove(PV.root); PV = buildVehicle(SP, RD); scene.add(PV.root); attachXbot(PV); bots.forEach(b => scene.remove(b.V.root)); bots = []; placePlayer(6, 0); applyPose(0); }
 $('#oQ').value = save.q; $('#oCam').value = save.cam; $('#oLaps').value = save.laps; $('#oBots').value = save.bots; $('#oSnd').value = save.snd; $('#oMan').value = save.manual || 0; $('#oPost').value = save.post ?? 1; $('#oPost').onchange = e => { save.post = +e.target.value; store(); }; $('#oMan').onchange = e => { save.manual = +e.target.value; store(); };
-$('#oQ').onchange = e => { save.q = e.target.value; store(); resize(); buildWorld(); previewVehicle(); };
+$('#oQ').onchange = e => { save.q = e.target.value; store(); resize(); buildWorld(); previewVehicle(); if (save.q !== 'low') loadXbot().then(g => { if (g && PV && state === 'menu') attachXbot(PV); }); };
 $('#oCam').onchange = e => { save.cam = +e.target.value; store(); }; $('#oLaps').onchange = e => { save.laps = +e.target.value; store(); }; $('#oBots').onchange = e => { save.bots = +e.target.value; store(); }; $('#oSnd').onchange = e => { save.snd = +e.target.value; store(); SND.vol(); };
 let pausedFrom = null; function togglePause() { if (state === 'pause') { state = pausedFrom; $('#pause').hidden = true; last = performance.now(); } else if (['run', 'count', 'crash'].includes(state)) { pausedFrom = state; state = 'pause'; $('#pause').hidden = false; SND.update(1500, 0, 0, false); } }
 $('#pbtn').onclick = togglePause; $('#bResume').onclick = togglePause; $('#bRestart').onclick = () => startGame(mode); $('#bQuit').onclick = toMenu; $('#bAgain').onclick = () => startGame(mode); $('#bMenu').onclick = toMenu;
@@ -1105,7 +1150,7 @@ async function artFor(id) {
 function clearHDR() { if (HDR.mesh) { scene.remove(HDR.mesh); HDR.mesh.geometry.dispose(); HDR.mesh.material.dispose(); HDR.mesh = null; } if (HDR.env) { HDR.env.dispose(); HDR.env = null; } if (HDR.tex) { HDR.tex.dispose(); HDR.tex = null; } scene.environment = null; const sky = scene.getObjectByName('sky'); if (sky) sky.visible = true; SUNDIR.set(60, 110, 40).normalize(); }
 function envWorks(env) { try { const rt = new THREE.WebGLRenderTarget(8, 8), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, .1, 10), m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ envMap: env, metalness: 1, roughness: .35 })); cam.position.z = 3; sc.add(m); renderer.setRenderTarget(rt); renderer.render(sc, cam); const px = new Uint8Array(8 * 8 * 4); renderer.readRenderTargetPixels(rt, 0, 0, 8, 8, px); renderer.setRenderTarget(null); rt.dispose(); m.geometry.dispose(); m.material.dispose(); let sum = 0; for (let i = 0; i < px.length; i += 4) sum += px[i] + px[i + 1] + px[i + 2]; return sum > 60; } catch { return false; } }
 async function loadSkyHDR() {
-  const id = TD.id; clearHDR(); HDR.key = id; if (window.claude || location.protocol === 'file:') return;
+  const id = TD.id; clearHDR(); HDR.key = id; if (save.q === 'low') return; if (window.claude || location.protocol === 'file:') return;
   let file = null; const art = await artFor(id), hd = art ? art.filter(f => /\.hdr$/i.test(f.name)) : []; if (hd.length) file = hd[Math.floor(Math.random() * hd.length)].url;
   if (!file && !/\.github\.io$/i.test(location.hostname)) { const f = await findFile(SKY_NAMES(id)); if (f) file = encodeURI(f); }
   if (!file || HDR.key !== id) return;
@@ -1158,8 +1203,18 @@ function applyPose(dt) {
   if (!rag) poseRider(V, pl.lean, clamp((pl.c[0] + pl.c[1]) / 2 / SP.travel, 0, 1) * .12 / (SP.atv ? 1 : SP.scale), trick.id, trick.b);
 }
 let last = performance.now(), acc = 0;
+function perfWatch(dt) {
+  if (!['run', 'count', 'crash'].includes(state)) { PERF.slow = 0; return; }
+  if (dt > .5) return; PERF.slow = dt > .038 ? PERF.slow + dt : Math.max(0, PERF.slow - dt * .5);
+  if (PERF.slow < 3) return; PERF.slow = 0; PERF.step++;
+  if (!PERF.noPost && save.q !== 'low' && +(save.post ?? 1)) PERF.noPost = true;
+  else if (PERF.scale > .55) { PERF.scale = Math.max(.5, PERF.scale * .8); resize(); }
+  else if (!PERF.noShadow) { PERF.noShadow = true; sun.castShadow = false; renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+  else return;
+  popTrick('Gráficos ajustados', 'para o jogo rodar mais liso');
+}
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const rawDt = (now - last) / 1000, dt = Math.min(.05, rawDt); last = now; perfWatch(rawDt);
   if (state === 'menu') {
     orbit += dt * .25; const p = PV.root.position, r = 4.2 * (SP.atv ? 1 : SP.scale) + 1; camera.position.set(p.x + Math.cos(orbit) * r, p.y + 1.3, p.z + Math.sin(orbit) * r); camera.lookAt(p.x, p.y + .2, p.z); camera.fov = 50; camera.updateProjectionMatrix();
     const narrow = innerWidth < 700; camera.setViewOffset(innerWidth, innerHeight, narrow ? 0 : -Math.min(230, innerWidth * .22), narrow ? innerHeight * .28 : 0, innerWidth, innerHeight);
@@ -1167,7 +1222,7 @@ function frame(now) {
   } else if (state !== 'pause') {
     camera.clearViewOffset();
     readInput(dt);
-    acc += dt; const h = 1 / 240; while (acc >= h) { plStep(h); acc -= h; }
+    acc += dt; const h = save.q === 'low' ? 1 / 120 : 1 / 240; let n = 0; while (acc >= h && n < 12) { plStep(h); acc -= h; n++; } if (n >= 12) acc = 0;
     trickTick(dt);
     const q = near(pl.pos.x, pl.pos.z) || gridQ(pl.pos.x, pl.pos.z); pl.d = q.d;
     if (state === 'run' && Math.abs(q.d) < 30) { const ds = q.s - lastS; if (ds < -TR.L / 2 && half) { const lt = raceT - lapStart; lap++; lapStart = raceT; half = false; if (bestLapRun == null || lt < bestLapRun) bestLapRun = lt; const key = TD.id + '|' + SP.cat; if (!save.best[key] || lt < save.best[key]) { save.best[key] = lt; store(); netSaveBests(); bestLap = lt; popTrick('Melhor volta!', fmt(lt)); } else popTrick('Volta ' + lap, fmt(lt)); if (mode === 'race' && lap >= laps) finishRace(); } if (q.s > TR.L * .45 && q.s < TR.L * .6) half = true; pl.s = q.s; lastS = q.s; }
@@ -1209,7 +1264,7 @@ function postSize() { const v = new THREE.Vector2(); renderer.getDrawingBufferSi
   const ms = renderer.capabilities.isWebGL2 && !['4k', '8k'].includes(save.q) && THREE.WebGLMultisampleRenderTarget; POST.rt = ms ? new THREE.WebGLMultisampleRenderTarget(v.x, v.y, { samples: 4 }) : new THREE.WebGLRenderTarget(v.x, v.y); POST.rt.texture.encoding = THREE.sRGBEncoding;
   const qw = Math.max(1, v.x >> 2), qh = Math.max(1, v.y >> 2); POST.a = new THREE.WebGLRenderTarget(qw, qh); POST.b = new THREE.WebGLRenderTarget(qw, qh); pComp.uniforms.res.value.set(v.x, v.y); }
 function renderFrame(t) {
-  if (!+(save.post ?? 1)) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+  if (!+(save.post ?? 1) || save.q === 'low' || PERF.noPost) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
   postSize(); renderer.setRenderTarget(POST.rt); renderer.render(scene, camera);
   pQuad.material = pBright; pBright.uniforms.t.value = POST.rt.texture; renderer.setRenderTarget(POST.a); renderer.render(POST.scene, POST.cam);
   pQuad.material = pBlur; pBlur.uniforms.t.value = POST.a.texture; pBlur.uniforms.dir.value.set(1 / POST.a.width, 0); renderer.setRenderTarget(POST.b); renderer.render(POST.scene, POST.cam);
@@ -1218,7 +1273,7 @@ function renderFrame(t) {
   renderer.setRenderTarget(null); renderer.render(POST.scene, POST.cam);
 }
 function boot() {
-  resize(); buildWorld(); previewVehicle(); showUI('main'); netInit(); $('#loading').hidden = true; requestAnimationFrame(t => { last = t; frame(t); });
+  resize(); buildWorld(); previewVehicle(); showUI('main'); netInit(); if (save.q !== 'low') loadXbot().then(g => { if (g && PV && !rag) { attachXbot(PV); bots.forEach(b => attachXbot(b.V, true)); } }); $('#loading').hidden = true; requestAnimationFrame(t => { last = t; frame(t); });
 }
 if (window.THREE) setTimeout(boot, 30); else $('#loading').textContent = 'Não foi possível carregar o motor 3D. Verifique a internet e recarregue.';
 }
