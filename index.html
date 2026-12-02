@@ -173,6 +173,7 @@ tr.me td { color: var(--acc); font-weight: 800; }
 
 <section class="panel wide" id="riders" hidden>
   <div class="top"><button type="button" data-go="main">← Voltar</button><h2>Pilotos</h2></div>
+  <div class="opt"><label for="oBody">Boneco</label><select id="oBody"><option value="">Automático</option><option value="xbot">X Bot (sem animações)</option></select></div>
   <div class="grid" id="rlist"></div>
   <button type="button" class="go" data-go="main">Escolher</button>
 </section>
@@ -753,9 +754,11 @@ function loadXbot() {
     if (!THREE.SkeletonUtils) await loadJs('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js');
     let url = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/models/gltf/Xbot.glb', fbx = null;
     /* personagem próprio na pasta arte/piloto: .glb ou .fbx baixado do Mixamo (ex.: Y Bot) */
-    try { const art = await artFor('piloto'), g = art && art.find(f => /\.glb$/i.test(f.name)), fb = art && art.find(f => /\.fbx$/i.test(f.name)); if (g) url = g.url; else if (fb) fbx = fb.url; } catch { }
+    /* save.body: '' automático, 'xbot', 'anim' (boneco das animações) ou 'f:<arquivo>' da pasta arte/piloto */
+    const body = save.body || '';
+    if (body !== 'xbot' && body !== 'anim') try { const art = (await artFor('piloto')) || [], pick = body.startsWith('f:') ? art.filter(f => f.name === body.slice(2)) : art, g = pick.find(f => /\.glb$/i.test(f.name)), fb = pick.find(f => /\.fbx$/i.test(f.name)); if (g) url = g.url; else if (fb) fbx = fb.url; } catch { }
     /* sem pasta piloto: usa o boneco que vem junto de uma animação baixada "With Skin" (o maior .fbx), para os ossos baterem com as animações */
-    let fromAnim = false; if (!fbx && url.includes('jsdelivr')) { try { const an = await artFor('animacoes'), big = an && an.filter(f => /\.fbx$/i.test(f.name)).sort((a, b) => (b.size || 0) - (a.size || 0))[0]; if (big) { fbx = big.url; fromAnim = true; } } catch { } }
+    let fromAnim = false; if (body !== 'xbot' && !fbx && url.includes('jsdelivr')) { try { const an = await artFor('animacoes'), big = an && an.filter(f => /\.fbx$/i.test(f.name)).sort((a, b) => (b.size || 0) - (a.size || 0))[0]; if (big) { fbx = big.url; fromAnim = true; } } catch { } }
     if (fbx) { try { if (typeof fflate === 'undefined') await loadJs('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js'); if (!THREE.FBXLoader) await loadJs('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js');
       const grp = await new Promise((res, rej) => new THREE.FBXLoader().load(fbx, res, undefined, rej)); let skinned = false; grp.traverse(o => { if (o.isSkinnedMesh) skinned = true; }); if (skinned) { grp.animations = []; XB.gltf = { scene: grp }; return XB.gltf; } } catch (e) { } }
     XB.gltf = await new Promise((res, rej) => new THREE.GLTFLoader().load(url, res, undefined, rej));
@@ -776,7 +779,7 @@ function attachXbot(V, bot) {
   const off = V.riderRoot.worldToLocal(B.hips.getWorldPosition(w)).sub(V.riderRoot.worldToLocal(model.getWorldPosition(new V3())));
   const bind = new Map(); model.traverse(o => { if (o.isBone) bind.set(o, o.quaternion.clone()); });
   const fingers = { L: [], R: [] }; ['L', 'R'].forEach(sd => { const pre = sd === 'L' ? 'LeftHand' : 'RightHand'; ['Index', 'Middle', 'Ring', 'Pinky'].forEach(f => [1, 2, 3].forEach(j => { const b = bone(pre + f + j); if (b) fingers[sd].push([b, j]); })); [1, 2].forEach(j => { const b = bone(pre + 'Thumb' + j); if (b) fingers[sd].push([b, 9]); }); });
-  V.xb = { model, B, off, bind, fingers, t: { L: {}, R: {} }, mixer: new THREE.AnimationMixer(model), mode: null };
+  V.xb = { model, B, off, bind, fingers, t: { L: {}, R: {} }, mixer: new THREE.AnimationMixer(model), mode: null, noAnim: !!XB.gltf.parser };
   Object.values(V.limbs).forEach(m => m.visible = false); Object.values(V.joints).forEach(m => m.visible = false); [V.hips, V.neck, V.chest, V.backNum].forEach(m => m.visible = false);
 }
 /* ================= Animações do Mixamo (pasta arte/animações) ================= */
@@ -796,7 +799,7 @@ function loadAnims() {
   return XA.loading;
 }
 function xbPlay(V, name, loop = true) {
-  const X = V && V.xb, clip = XA.clips[name]; if (!X || !clip) return false; if (X.mode === name) return true;
+  const X = V && V.xb, clip = XA.clips[name]; if (!X || !clip || X.noAnim) return false; /* o X Bot .glb tem ossos em outra posição: as animações .fbx do Mixamo ficam tortas nele */ if (X.mode === name) return true;
   X.mixer.stopAllAction(); X.bind.forEach((q, b) => b.quaternion.copy(q)); const a = X.mixer.clipAction(clip); a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = true; a.play(); X.mode = name;
   [V.bootL, V.bootR, V.gloveL, V.gloveR].forEach(m => m.visible = false); return true;
 }
@@ -1173,7 +1176,14 @@ function renderGarage() {
   const h = document.createElement('b'); h.style.gridColumn = '1/-1'; h.textContent = sp.name; st.appendChild(h);
   rows.forEach(([n, v, t]) => { const a = document.createElement('span'); a.textContent = n; const bar = document.createElement('div'); bar.className = 'bar'; const i = document.createElement('i'); i.style.width = clamp(v, .04, 1) * 100 + '%'; bar.appendChild(i); const e = document.createElement('em'); e.textContent = t; st.append(a, bar, e); });
 }
-function renderRiders() { const box2 = $('#rlist'); box2.innerHTML = ''; RIDERS.forEach(r => { const c = document.createElement('button'); c.type = 'button'; c.className = 'card' + (r.id === save.rider ? ' on' : ''); c.style.setProperty('--bc', r.jersey); const b = document.createElement('b'); b.textContent = '#' + r.num + ' ' + r.name; const s1 = document.createElement('small'); s1.textContent = r.from; const s2 = document.createElement('small'); s2.textContent = r.perk; c.append(b, s1, s2); c.onclick = () => { save.rider = r.id; store(); previewVehicle(); renderRiders(); }; box2.appendChild(c); }); }
+async function fillBodies() {
+  const sel = $('#oBody'); if (sel.dataset.done) return; sel.dataset.done = 1;
+  try { const art = (await artFor('piloto')) || []; art.filter(f => /\.(fbx|glb)$/i.test(f.name)).forEach(f => { const o = document.createElement('option'); o.value = 'f:' + f.name; o.textContent = f.name.replace(/\.(fbx|glb)$/i, ''); sel.appendChild(o); }); } catch { }
+  try { const an = (await artFor('animacoes')) || []; if (an.some(f => /\.fbx$/i.test(f.name))) { const o = document.createElement('option'); o.value = 'anim'; o.textContent = 'Boneco das animações'; sel.appendChild(o); } } catch { }
+  sel.value = save.body || ''; if (sel.value !== (save.body || '')) sel.value = '';
+}
+$('#oBody').onchange = e => { save.body = e.target.value; store(); XB.loading = null; XB.gltf = null; previewVehicle(); if (save.q === 'low') return; loadXbot().then(g => { if (g && PV && state === 'menu') attachXbot(PV); }); };
+function renderRiders() { fillBodies(); const box2 = $('#rlist'); box2.innerHTML = ''; RIDERS.forEach(r => { const c = document.createElement('button'); c.type = 'button'; c.className = 'card' + (r.id === save.rider ? ' on' : ''); c.style.setProperty('--bc', r.jersey); const b = document.createElement('b'); b.textContent = '#' + r.num + ' ' + r.name; const s1 = document.createElement('small'); s1.textContent = r.from; const s2 = document.createElement('small'); s2.textContent = r.perk; c.append(b, s1, s2); c.onclick = () => { save.rider = r.id; store(); previewVehicle(); renderRiders(); }; box2.appendChild(c); }); }
 function renderTracks() { const box2 = $('#tlist'); box2.innerHTML = ''; TRACKS.forEach(t => { const c = document.createElement('button'); c.type = 'button'; c.className = 'card' + (t.id === save.track ? ' on' : ''); c.style.setProperty('--bc', t.dirt); const b = document.createElement('b'); b.textContent = t.name; const s1 = document.createElement('small'); s1.textContent = t.surf + '. ' + t.desc; const s2 = document.createElement('small'); const bests = Object.keys(save.best).filter(k => k.startsWith(t.id + '|')).map(k => save.best[k]); s2.textContent = 'Melhor volta: ' + (bests.length ? fmt(Math.min(...bests)) : '—') + ' · Freestyle: ' + (save.bestFree[t.id] || 0).toLocaleString('pt-BR') + ' pts'; c.append(b, s1, s2); c.onclick = () => { if (save.track !== t.id) { save.track = t.id; store(); buildWorld(); previewVehicle(); } renderTracks(); }; box2.appendChild(c); }); }
 function previewVehicle() { SP = curSpec(); RD = curRider(); if (PV) scene.remove(PV.root); PV = buildVehicle(SP, RD); scene.add(PV.root); attachXbot(PV); bots.forEach(b => scene.remove(b.V.root)); bots = []; placePlayer(6, 0); applyPose(0); }
 $('#oQ').value = save.q; $('#oCam').value = save.cam; $('#oLaps').value = save.laps; $('#oBots').value = save.bots; $('#oSnd').value = save.snd; $('#oMan').value = save.manual || 0; $('#oClu').value = save.clutch || 0; $('#oClu').onchange = e => { save.clutch = +e.target.value; store(); }; $('#oPost').value = save.post ?? 1; $('#oPost').onchange = e => { save.post = +e.target.value; store(); }; $('#oMan').onchange = e => { save.manual = +e.target.value; store(); };
