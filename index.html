@@ -747,8 +747,11 @@ function loadXbot() {
   XB.loading = (async () => {
     if (!THREE.GLTFLoader) await loadJs('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js');
     if (!THREE.SkeletonUtils) await loadJs('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js');
-    let url = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/models/gltf/Xbot.glb';
-    try { const art = await artFor('piloto'), g = art && art.find(f => /\.glb$/i.test(f.name)); if (g) url = g.url; } catch { }
+    let url = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/models/gltf/Xbot.glb', fbx = null;
+    /* personagem próprio na pasta arte/piloto: .glb ou .fbx baixado do Mixamo (ex.: Y Bot) */
+    try { const art = await artFor('piloto'), g = art && art.find(f => /\.glb$/i.test(f.name)), fb = art && art.find(f => /\.fbx$/i.test(f.name)); if (g) url = g.url; else if (fb) fbx = fb.url; } catch { }
+    if (fbx) { try { if (typeof fflate === 'undefined') await loadJs('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js'); if (!THREE.FBXLoader) await loadJs('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js');
+      const grp = await new Promise((res, rej) => new THREE.FBXLoader().load(fbx, res, undefined, rej)); XB.gltf = { scene: grp }; return XB.gltf; } catch (e) { } }
     XB.gltf = await new Promise((res, rej) => new THREE.GLTFLoader().load(url, res, undefined, rej));
     return XB.gltf;
   })().catch(() => null);
