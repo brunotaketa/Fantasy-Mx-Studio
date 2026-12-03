@@ -1198,6 +1198,8 @@ function marksTick(dt) {
 /* ================= Som do motor ================= */
 const SND = { c: null, sp: null,
   init() { if (this.c) return; try { const c = this.c = new (window.AudioContext || window.webkitAudioContext)(), m = this.m = c.createGain(); m.gain.value = +save.snd ? .45 : 0; m.connect(c.destination);
+    this.elp = c.createBiquadFilter(); this.elp.type = 'lowpass'; this.elp.Q.value = .9; this.eb = c.createGain(); this.eb.gain.value = 0; const cmp = c.createDynamicsCompressor(); cmp.threshold.value = -14; cmp.ratio.value = 4;
+    this.elp.connect(this.eb); this.eb.connect(cmp); cmp.connect(m); this.bufs = {}; this.layers = [];
     const ws = c.createWaveShaper(), cur = new Float32Array(256); for (let i = 0; i < 256; i++) cur[i] = Math.tanh((i / 128 - 1) * 3); ws.curve = cur;
     this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = 5; this.eg = c.createGain(); this.eg.gain.value = 0;
     this.o1 = c.createOscillator(); this.o2 = c.createOscillator(); const g2 = c.createGain(); g2.gain.value = .5; this.o1.connect(ws); this.o2.connect(g2); g2.connect(ws); ws.connect(this.lp); this.lp.connect(this.eg); this.eg.connect(m); this.o1.start(); this.o2.start();
@@ -1205,8 +1207,39 @@ const SND = { c: null, sp: null,
     this.am = c.createOscillator(); this.am.type = 'square'; this.amG = c.createGain(); this.amG.gain.value = 0; this.am.connect(this.amG); this.amG.connect(this.eg.gain); this.am.start();
     const buf = c.createBuffer(1, c.sampleRate, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const ns = c.createBufferSource(), bp = c.createBiquadFilter(); this.ng = c.createGain(); ns.buffer = buf; ns.loop = true; bp.type = 'bandpass'; bp.frequency.value = 700; this.ng.gain.value = 0; ns.connect(bp); bp.connect(this.ng); this.ng.connect(m); ns.start(); } catch { this.c = null; } },
-  start(sp) { this.init(); if (!this.c) return; if (this.c.state === 'suspended') this.c.resume(); this.sp = sp; if (sp.ev) { this.o1.type = 'sine'; this.o2.type = 'triangle'; return; } if (sp.two) this.o1.type = 'square'; else this.o1.setPeriodicWave(this.wave); this.o2.type = sp.two ? 'sawtooth' : 'square'; },
-  update(rpm, thr, wind, on) { if (!this.c || !this.sp) return; if (this.sp.ev) { /* zumbido do motor elétrico: agudo que sobe com a velocidade */ const t = this.c.currentTime, f = 180 + rpm * .2; this.o1.frequency.setTargetAtTime(f, t, .05); this.o2.frequency.setTargetAtTime(f * 1.5, t, .05); this.lp.frequency.setTargetAtTime(1800 + thr * 2500, t, .05); this.eg.gain.setTargetAtTime(on ? .015 + thr * .05 : 0, t, .08); this.amG.gain.setTargetAtTime(0, t, .05); this.ng.gain.setTargetAtTime(on ? Math.min(.22, wind * 1.1) : 0, t, .1); return; } const t = this.c.currentTime, f = rpm / 60 * (this.sp.two ? 1 : .5) * (this.sp.cc < 150 ? 1.6 : 1); this.o1.frequency.setTargetAtTime(f, t, .03); this.o2.frequency.setTargetAtTime(f * .5, t, .03); this.lp.frequency.setTargetAtTime(300 + rpm * .1 + thr * 900, t, .05); const lv = on ? .08 + thr * .2 : 0; this.eg.gain.setTargetAtTime(lv, t, .08); this.am.frequency.setTargetAtTime(rpm / 120, t, .03); this.amG.gain.setTargetAtTime(lv * (this.sp.two ? .25 : .55), t, .08); this.ng.gain.setTargetAtTime(on ? Math.min(.2, wind) : 0, t, .1); },
+  /* gera um trecho em loop do motor: cada explosão do cilindro é um estouro curto que faz o escapamento ressoar.
+     4 tempos: uma explosão a cada 2 voltas (ronco grosso); 2 tempos: uma por volta, escapamento mais agudo (ran-dan-dan) */
+  engBuf(two, small, R0) {
+    const k = (two ? '2' : '4') + (small ? 's' : '') + R0; if (this.bufs[k]) return this.bufs[k];
+    const c = this.c, sr = c.sampleRate, T = 60 / R0 * (two ? 1 : 2), N = two ? 64 : 40, len = Math.round(T * N * sr), b = c.createBuffer(1, len, sr), d = b.getChannelData(0);
+    const f = small ? 1.45 : 1, f1 = (two ? 175 : 92) * f, f2 = (two ? 430 : 240) * f, f0 = (two ? 70 : 46) * f, t1 = two ? .009 : .02, t2 = two ? .005 : .009, tn = two ? .006 : .004, nz = two ? .9 : .45;
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const L = Math.round(.09 * sr), lp = { a: 0 };
+    for (let e = 0; e < N; e++) {
+      const st = Math.round((e * T + (rnd() - .5) * T * .05) * sr), A = (.85 + rnd() * .3) * (!two && rnd() < .06 ? .55 : 1), ph = rnd() * 6.28;
+      for (let i = 0; i < L; i++) { const t = i / sr, n = rnd() * 2 - 1; lp.a += (n - lp.a) * .35;
+        const v = Math.exp(-t / t1) * Math.sin(6.283 * f1 * t) + .55 * Math.exp(-t / t2) * Math.sin(6.283 * f2 * t + ph) + .7 * Math.exp(-t / (t1 * 1.6)) * Math.sin(6.283 * f0 * t) + nz * Math.exp(-t / tn) * lp.a;
+        d[(st + i + len) % len] += A * v; } }
+    let mx = 0; for (let i = 0; i < len; i++) { d[i] = Math.tanh(d[i] * 1.4); mx = Math.max(mx, Math.abs(d[i])); } for (let i = 0; i < len; i++) d[i] /= mx || 1;
+    return (this.bufs[k] = { b, R0 });
+  },
+  pop() { const c = this.c, t = c.currentTime, n = Math.round(c.sampleRate * .05), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * .18));
+    const s = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain(); bp.type = 'bandpass'; bp.frequency.value = 600 + Math.random() * 900; bp.Q.value = 1.2; g.gain.value = .18 + Math.random() * .2; s.buffer = b; s.connect(bp); bp.connect(g); g.connect(this.m); s.start(t); },
+  start(sp) { this.init(); if (!this.c) return; if (this.c.state === 'suspended') this.c.resume(); this.sp = sp;
+    this.layers.forEach(l => { try { l.s.stop(); } catch { } }); this.layers = [];
+    if (!sp.ev) { const small = sp.cc < 150 && !sp.atv, anchors = sp.two ? [3200, 9500] : [2300, 7200];
+      this.layers = anchors.map(R0 => { const B = this.engBuf(sp.two, small, R0), s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = B.b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(this.elp); s.start(); return { s, g, R0 }; }); }
+    if (sp.ev) { this.o1.type = 'sine'; this.o2.type = 'triangle'; return; } if (sp.two) this.o1.type = 'square'; else this.o1.setPeriodicWave(this.wave); this.o2.type = sp.two ? 'sawtooth' : 'square'; },
+  update(rpm, thr, wind, on) { if (!this.c || !this.sp) return;
+    if (!this.sp.ev && this.layers.length) { const t = this.c.currentTime, [a, b] = this.layers, x = clamp((rpm - a.R0) / (b.R0 - a.R0), 0, 1);
+      a.s.playbackRate.setTargetAtTime(Math.max(.35, rpm / a.R0), t, .03); b.s.playbackRate.setTargetAtTime(Math.max(.35, rpm / b.R0), t, .03);
+      a.g.gain.setTargetAtTime(Math.cos(x * 1.571), t, .05); b.g.gain.setTargetAtTime(Math.sin(x * 1.571), t, .05);
+      this.elp.frequency.setTargetAtTime(500 + thr * 3800 + rpm * .25, t, .05); this.eb.gain.setTargetAtTime(on ? .3 + thr * .45 : 0, t, .08);
+      this.eg.gain.setTargetAtTime(0, t, .05); this.amG.gain.setTargetAtTime(0, t, .05); this.ng.gain.setTargetAtTime(on ? Math.min(.2, wind) : 0, t, .1);
+      /* estalos do escapamento ao soltar o acelerador com o giro alto */
+      if (on && thr < .08 && rpm > this.sp.rpmMax * .45 && Math.random() < .05) this.pop();
+      return; }
+    if (this.sp.ev) { /* zumbido do motor elétrico: agudo que sobe com a velocidade */ const t = this.c.currentTime, f = 180 + rpm * .2; this.o1.frequency.setTargetAtTime(f, t, .05); this.o2.frequency.setTargetAtTime(f * 1.5, t, .05); this.lp.frequency.setTargetAtTime(1800 + thr * 2500, t, .05); this.eg.gain.setTargetAtTime(on ? .015 + thr * .05 : 0, t, .08); this.amG.gain.setTargetAtTime(0, t, .05); this.ng.gain.setTargetAtTime(on ? Math.min(.22, wind * 1.1) : 0, t, .1); return; } const t = this.c.currentTime, f = rpm / 60 * (this.sp.two ? 1 : .5) * (this.sp.cc < 150 ? 1.6 : 1); this.o1.frequency.setTargetAtTime(f, t, .03); this.o2.frequency.setTargetAtTime(f * .5, t, .03); this.lp.frequency.setTargetAtTime(300 + rpm * .1 + thr * 900, t, .05); const lv = on ? .08 + thr * .2 : 0; this.eg.gain.setTargetAtTime(lv, t, .08); this.am.frequency.setTargetAtTime(rpm / 120, t, .03); this.amG.gain.setTargetAtTime(lv * (this.sp.two ? .25 : .55), t, .08); this.ng.gain.setTargetAtTime(on ? Math.min(.2, wind) : 0, t, .1); },
   thud(v) { if (!this.c) return; const c = this.c, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(35, t + .25); g.gain.setValueAtTime(Math.min(.6, v * .05), t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g); g.connect(this.m); o.start(t); o.stop(t + .32); },
   vol() { if (this.c) this.m.gain.setTargetAtTime(+save.snd ? .45 : 0, this.c.currentTime, .05); }
 };
