@@ -817,19 +817,20 @@ function attachXbot(V, bot) {
 }
 /* ================= Moto 3D de verdade (pasta arte/moto, .glb já separado em corpo, garfo, rodas e balança) ================= */
 /* moto.glb (corpo, garfo, rodas e balança), quadriciclo.glb (corpo + 4 rodas) e capacete.glb */
-const BK = { gltf: null, quad: null, helmet: null, loading: null };
+const BK = { gltf: null, big: null, quad: null, helmet: null, loading: null };
 function loadBikeModel() {
   if (BK.loading) return BK.loading;
   BK.loading = (async () => {
     const art = await artFor('moto'); if (!art) return null;
     if (!THREE.GLTFLoader) await loadJs('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js');
     const get = async (re, names) => { const f = art.find(x => re.test(x.name)); if (!f) return null; try { const gl = await new Promise((res, rej) => new THREE.GLTFLoader().load(f.url, res, undefined, rej)); return names.every(n => gl.scene.getObjectByName(n)) ? gl : null; } catch { return null; } };
-    [BK.gltf, BK.quad, BK.helmet] = await Promise.all([get(/^moto.*\.glb$/i, ['body', 'fork', 'wheelF', 'wheelR', 'swing']), get(/^quad.*\.glb$/i, ['body', 'wFL', 'wFR', 'wRL', 'wRR']), get(/^capacete.*\.glb$/i, [])]);
-    return BK.gltf || BK.quad || BK.helmet;
+    const parts = ['body', 'fork', 'wheelF', 'wheelR', 'swing'];
+    [BK.gltf, BK.big, BK.quad, BK.helmet] = await Promise.all([get(/^moto.*\.glb$/i, parts), get(/^big.?trail.*\.glb$/i, parts), get(/^quad.*\.glb$/i, ['body', 'wFL', 'wFR', 'wRL', 'wRR']), get(/^capacete.*\.glb$/i, [])]);
+    return BK.gltf || BK.big || BK.quad || BK.helmet;
   })().catch(() => null);
   return BK.loading;
 }
-const bkWanted = (sp, bot) => sp.cat !== 'bigtrail' && save.q !== 'low' && (!bot || ['high', '4k', '8k'].includes(save.q));
+const bkWanted = (sp, bot) => save.q !== 'low' && (!bot || ['high', '4k', '8k'].includes(save.q));
 function attachHelmet(V) {
   if (!BK.helmet || V.hm || !V.headM) return; const h = BK.helmet.scene.clone(true), bb = new THREE.Box3().setFromObject(h), sz = bb.getSize(new V3()), c = bb.getCenter(new V3());
   h.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); o.material.metalness = Math.min(o.material.metalness, .3); } });
@@ -845,8 +846,25 @@ function attachQuad(V, bot) {
   V.wheels = [rear, front]; V.atvWheels = [ws.RL, ws.RR, ws.FL, ws.FR]; V.restF = new V3(.598, -.33, 0); V.restR = new V3(-.598, -.33, 0);
   V.grips = [new V3(.34, .56, -.34), new V3(.34, .56, .34)]; V.pegs = [new V3(-.04, -.33, -.3), new V3(-.04, -.33, .3)]; V.hipOff = new V3(0, -.09, 0); V.bk = true;
 }
+/* Big Trail: corpo vermelho (PRIMARY) vira a cor da marca, faixas azuis (Material_003) a cor secundária; decalques com logo somem */
+function attachBigTrail(V) {
+  if (!BK.big || V.bk || !V.bikeParts) return; const sp = V.sp, br = BRANDS.find(b => b.id === sp.brand.id) || sp.brand, src = BK.big.scene, mats = {};
+  const matFor = m => { const n = m.name || ''; if (mats[n]) return mats[n]; let x;
+    if (/PRIMARY/.test(n)) x = new THREE.MeshPhysicalMaterial({ color: CL(br.col), roughness: .3, clearcoat: .8, clearcoatRoughness: .15 });
+    else if (/^Material_003/.test(n)) x = new THREE.MeshPhysicalMaterial({ color: CL(br.sec), roughness: .35, clearcoat: .6 });
+    else { x = m.clone(); if (x.metalness > .5 && !HDR.env) x.metalness = .55; }
+    return (mats[n] = x); };
+  const part = n => { const g = src.getObjectByName(n).clone(true); g.traverse(o => { if (o.isMesh) { if (/^Material_004/.test(o.material.name || '')) { o.visible = false; return; } o.material = matFor(o.material); o.castShadow = true; } }); return g; };
+  V.bikeParts.forEach(o => { if (!o.userData.keep) o.visible = false; });
+  const body = part('body'), fork = part('fork'), wf = part('wheelF'), wr = part('wheelR'), sw = part('swing');
+  body.position.set(0, 0, 0); fork.position.set(0, 0, 0); wf.position.set(0, 0, 0); wf.scale.setScalar(1.1); wr.scale.setScalar(1.12);
+  const fl = new THREE.Group(); fl.add(fork, wf); V.vis.add(body, fl, wr, sw);
+  V.wheels = [wr, wf]; V.forkLow = fl; V.forkDir = new V3(.245, -.969, 0).normalize(); V.restF = new V3(.74, -.29, 0); V.restR = new V3(-.74, -.29, 0);
+  V.pivot = new V3(-.122, -.212, 0); V.swing = []; V.swingG = sw; V.swingA0 = Math.atan2(V.restR.y - V.pivot.y, V.restR.x - V.pivot.x);
+  V.grips = [new V3(.16, .47, -.37), new V3(.16, .47, .37)]; V.pegs = [new V3(-.14, -.26, -.2), new V3(-.14, -.26, .2)]; V.hipOff = new V3(0, -.1, 0); V.bk = true;
+}
 function attachBike(V, bot) {
-  const sp = V.sp; if (!bot) attachHelmet(V); if (!bkWanted(sp, bot)) return; if (sp.atv) return attachQuad(V, bot); if (!BK.gltf || V.bk || !V.bikeParts) return;
+  const sp = V.sp; if (!bot) attachHelmet(V); if (!bkWanted(sp, bot)) return; if (sp.atv) return attachQuad(V, bot); if (sp.cat === 'bigtrail') return attachBigTrail(V); if (!BK.gltf || V.bk || !V.bikeParts) return;
   const br = BRANDS.find(b => b.id === sp.brand.id) || sp.brand, src = BK.gltf.scene, mats = {};
   const frame = br.id === 'ferox' ? br.col : br.id === 'rubra' || br.id === 'brava' ? '#c9ccd1' : '#2a2c30';
   const matFor = m => { const n = m.name || ''; if (mats[n]) return mats[n]; let x;
