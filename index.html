@@ -1095,7 +1095,7 @@ function placePlayer(s, d) {
   pl.pos.y = trackH(s, d) + sp.r - sp.axY + .05; pl.s = s; pl.d = d; lostTricks();
 }
 let WK = null;
-function startGame(md) {
+function startGame(md) { podClear();
   if (md === 'weekend') { WK = { phase: 'quali' }; md = 'quali'; } else if (!(md === 'race' && WK && WK.phase === 'race')) WK = null;
   mode = md; SP = curSpec(); RD = curRider(); laps = md === 'quali' ? 2 : +save.laps || 3;
   if (PV) scene.remove(PV.root); PV = buildVehicle(SP, RD); scene.add(PV.root); attachXbot(PV);
@@ -1131,10 +1131,53 @@ function finishQuali() {
   $('#bAgain').textContent = 'Ir para a corrida';
 }
 function finishRace() {
-  state = 'done'; const all = [{ name: RD.name, bike: SP.name, me: true, t: raceT, prog: laps * TR.L }, ...bots.map(b => ({ name: b.rd.name, bike: b.sp.name, t: b.fin, prog: b.lap * TR.L + b.s }))];
+  state = 'done'; const all = [{ name: RD.name, bike: SP.name, me: true, t: raceT, prog: laps * TR.L }, ...bots.map(b => ({ name: b.rd.name, bike: b.sp.name, t: b.fin, prog: b.lap * TR.L + b.s, V: b.V }))];
   all.sort((a, b) => (a.t != null && b.t != null) ? a.t - b.t : a.t != null ? -1 : b.t != null ? 1 : b.prog - a.prog);
-  const p = all.findIndex(x => x.me) + 1; PV.lastPos = p; WK = null; $('#bAgain').textContent = 'Correr de novo'; showResults(p + 'º lugar', 'Tempo total ' + fmt(raceT) + ' · Melhor volta ' + fmt(bestLapRun), all.map((x, i) => [(i + 1) + 'º', x.name + ' · ' + x.bike, x.t != null ? fmt(x.t) : 'na pista', x.me]));
+  const p = all.findIndex(x => x.me) + 1; PV.lastPos = p; WK = null; $('#bAgain').textContent = 'Correr de novo'; podStart(all.slice(0, 3), () => showResults(p + 'º lugar', 'Tempo total ' + fmt(raceT) + ' · Melhor volta ' + fmt(bestLapRun), all.map((x, i) => [(i + 1) + 'º', x.name + ' · ' + x.bike, x.t != null ? fmt(x.t) : 'na pista', x.me])));
 }
+/* ================= Pódio: os 3 primeiros sobem nos degraus, com troféu e confete ================= */
+const POD = { on: false, g: null, t: 0, done: null, who: [] };
+function podLabel(txt, col) { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, 256, 256); x.fillStyle = '#fff'; x.font = 'bold 170px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 128, 140); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; }
+function podStart(top, then) {
+  podClear(); POD.done = then; POD.t = 0; POD.on = true; const G = new THREE.Group(), q0 = near(pl.pos.x, pl.pos.z), s0 = q0 ? q0.s : 0, P = new V3(), P2 = new V3();
+  /* procura um trecho plano da reta depois da chegada (longe do gate de largada) */
+  let best = null; for (let ds = 18; ds <= 70; ds += 4) { const sc = (s0 + ds) % TR.L; trackPos(sc, 0, P); trackPos((sc + 1) % TR.L, 0, P2); const yaw = Math.atan2(-(P2.z - P.z), P2.x - P.x), c = Math.cos(yaw), sn = Math.sin(yaw); let lo = Infinity, hi = -Infinity;
+    for (const fx of [-2, 0, 2]) for (const fz of [-3.5, 0, 3.5]) { const h = height(P.x + c * fx + sn * fz, P.z - sn * fx + c * fz); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    if (!best || hi - lo < best.r) best = { r: hi - lo, x: P.x, z: P.z, y: lo, yaw }; }
+  G.position.set(best.x, best.y, best.z); G.rotation.y = best.yaw;
+  const steps = [[0, 1.1, '1', '#d4a017'], [-2.1, .72, '2', '#9aa3ad'], [2.1, .45, '3', '#b06a32']];
+  const side = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: .6 }), base = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3, 7.2), new THREE.MeshStandardMaterial({ color: 0x3a3f47, roughness: .9 })); base.position.y = -1.42; G.add(base);
+  steps.forEach(([z, h, n, col]) => { const f = new THREE.MeshStandardMaterial({ map: podLabel(n, col), roughness: .5 }), top = new THREE.MeshStandardMaterial({ color: col, roughness: .45, metalness: .3 });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(2.8, h, 2.05), [f, side, top, side, side, side]); m.position.set(0, h / 2, z); m.castShadow = m.receiveShadow = true; G.add(m); });
+  /* troféu dourado na frente do primeiro lugar */
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffc83a, metalness: 1, roughness: .25 }), pts = [[0, 0], [.16, 0], [.16, .04], [.05, .07], [.04, .22], [.13, .28], [.17, .45], [.16, .5], [0, .5]].map(([a, b]) => new THREE.Vector2(a, b));
+  const cup = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), gold); cup.position.set(1.15, 1.1, -.55); cup.castShadow = true; G.add(cup); POD.cup = cup;
+  /* confete */
+  const N = 500, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), pal = [0xff3b3b, 0xffd23b, 0x3bb0ff, 0x4dff7a, 0xff6ad5, 0xffffff].map(c => new THREE.Color(c));
+  for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - .5) * 6; pos[i * 3 + 1] = 2 + Math.random() * 9; pos[i * 3 + 2] = (Math.random() - .5) * 9; const c = pal[i % pal.length]; col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); cg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  POD.conf = new THREE.Points(cg, new THREE.PointsMaterial({ size: .09, vertexColors: true })); G.add(POD.conf);
+  scene.add(G); G.updateMatrixWorld(true); POD.g = G;
+  /* quem sobe: o piloto do jogador ou o bot que terminou naquela posição */
+  const onPod = new Set(); POD.who = top.map((x, i) => { const V = x.me ? PV : x.V; if (V) onPod.add(V); return { V, st: steps[i] }; }).filter(w => w.V);
+  bots.forEach(b => { if (!onPod.has(b.V)) b.V.root.visible = false; });
+  POD.names = top.map((x, i) => (i + 1) + 'º ' + x.name).join('   ');
+  big(top[0] && top[0].me ? 'Você venceu!' : 'Pódio', POD.names, 2.6);
+  const skip = () => podFinish(); POD.skip = skip; setTimeout(() => { addEventListener("pointerdown", skip, { once: true }); addEventListener("keydown", skip, { once: true }); }, 2500);
+}
+function podPlace() {
+  const G = POD.g; POD.who.forEach(({ V, st }) => { const hy = V.sp.r - V.sp.axY + (V.sp.drop || 0) / 2, w = G.localToWorld(new V3(.15, st[1] + hy, st[0]));
+    V.root.position.copy(w); V.root.rotation.order = 'YZX'; V.root.rotation.set(0, G.rotation.y + .55, 0); });
+}
+function podTick(dt) {
+  POD.t += dt; podPlace(); if (POD.cup) POD.cup.rotation.y += dt * 1.5;
+  const a = POD.conf.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * (1.2 + (i % 7) * .15); if (y < 0) y += 10; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(POD.t * 2 + i) * dt * .3); } a.needsUpdate = true;
+  const ang = Math.sin(POD.t * .35) * .6, c = POD.g.localToWorld(new V3(Math.cos(ang) * 9.5, 3 + Math.sin(POD.t * .5) * .4, Math.sin(ang) * 9.5)), l = POD.g.localToWorld(new V3(0, 1.4, 0));
+  camera.position.lerp(c, Math.min(1, dt * 3)); camera.lookAt(l); camera.fov = 50; camera.updateProjectionMatrix();
+  if (POD.t > 9) podFinish();
+}
+function podFinish() { if (!POD.on || !POD.done) return; const f = POD.done; POD.done = null; removeEventListener('pointerdown', POD.skip); removeEventListener('keydown', POD.skip); big(''); f(); }
+function podClear() { POD.on = false; POD.done = null; if (POD.skip) { removeEventListener('pointerdown', POD.skip); removeEventListener('keydown', POD.skip); } if (POD.g) { scene.remove(POD.g); POD.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); POD.g = null; } }
 let bestLapRun = null;
 function showResults(title, info, rows) {
   $('#rTitle').textContent = title; $('#rInfo').textContent = info; const t = $('#rTable'); t.innerHTML = '';
@@ -1344,7 +1387,7 @@ $('#oQ').onchange = e => { save.q = e.target.value; store(); resize(); buildWorl
 $('#oCam').onchange = e => { save.cam = +e.target.value; store(); }; $('#oLaps').onchange = e => { save.laps = +e.target.value; store(); }; $('#oBots').onchange = e => { save.bots = +e.target.value; store(); }; $('#oSnd').onchange = e => { save.snd = +e.target.value; store(); SND.vol(); };
 let pausedFrom = null; function togglePause() { if (state === 'pause') { state = pausedFrom; $('#pause').hidden = true; last = performance.now(); } else if (['run', 'count', 'crash'].includes(state)) { pausedFrom = state; state = 'pause'; $('#pause').hidden = false; SND.update(1500, 0, 0, false); } }
 $('#pbtn').onclick = togglePause; $('#bResume').onclick = togglePause; $('#bRestart').onclick = () => startGame(mode); $('#bQuit').onclick = toMenu; $('#bAgain').onclick = () => startGame(WK && WK.phase === 'race' ? 'race' : mode === 'quali' ? 'weekend' : mode); $('#bMenu').onclick = toMenu;
-function toMenu() { state = 'menu'; SND.update(1500, 0, 0, false); if (rag) { scene.remove(rag.o); rag = null; } previewVehicle(); showUI('main'); camInit = false; }
+function toMenu() { podClear(); state = 'menu'; SND.update(1500, 0, 0, false); if (rag) { scene.remove(rag.o); rag = null; } previewVehicle(); showUI('main'); camInit = false; }
 
 /* ================= Jogadores: nome único e amigos ================= */
 /* GitHub: para ligar amigos fora do Claude, cole aqui a configuração do seu projeto Firebase, por exemplo:
@@ -1562,10 +1605,10 @@ function frame(now) {
     world.userData.gate.forEach(g => { if (g.userData.drop) g.rotation.z = Math.max(-Math.PI / 2, g.rotation.z - dt * 7); });
     if (state === 'crash') { crashT += dt; if (rag) { rag.v.y -= 9.81 * dt; rag.o.position.addScaledVector(rag.v, dt); rag.o.rotation.x += rag.w.x * dt; rag.o.rotation.z += rag.w.z * dt; const g = height(rag.o.position.x, rag.o.position.z) + .25; if (rag.o.position.y < g) { rag.o.position.y = g; rag.v.y = Math.abs(rag.v.y) * .3; rag.v.x *= .7; rag.v.z *= .7; rag.w.multiplyScalar(.7); } } if (crashT > 2.4 / (RD.recover || 1)) respawn(); }
     if (mode === 'free' && state === 'run') { freeT -= dt; if (freeT <= 0) { state = 'done'; const old = save.bestFree[TD.id] || 0; if (freePts > old) { save.bestFree[TD.id] = Math.round(freePts); store(); netSaveBests(); } showResults(Math.round(freePts).toLocaleString('pt-BR') + ' pontos', freePts > old ? 'Novo recorde de freestyle nesta pista!' : 'Recorde: ' + old.toLocaleString('pt-BR') + ' pontos', []); } }
-    bots.forEach(b => botTick(b, dt));
-    applyPose(dt);
+    if (!POD.on) bots.forEach(b => botTick(b, dt));
+    applyPose(dt); if (POD.on) podTick(dt);
     if (pl.gnd[0] && (pl.wspin > .08 || pl.slip > 2) && Math.random() < .8) dust(pl.cp[0], 2, 1.5, new V3(-Math.cos(pl.yaw) * 3, 0, Math.sin(pl.yaw) * 3));
-    shake = Math.max(0, shake - dt * 1.5); updCamera(dt);
+    shake = Math.max(0, shake - dt * 1.5); if (!POD.on) updCamera(dt);
     SND.update(pl.rpm, pl.thr, pl.vel.length() * .004, state !== 'done');
     hudT -= dt; if (hudT <= 0) { hudT = .07; updHud(); }
     if (trickT > 0) { trickT -= dt; if (trickT <= 0) $('#trick').textContent = ''; }
