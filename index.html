@@ -195,7 +195,14 @@ tr.me td { color: var(--acc); font-weight: 800; }
   <div class="opt"><label for="oLaps">Voltas na corrida</label><select id="oLaps"><option>1</option><option selected>3</option><option>5</option></select></div>
   <div class="opt"><label for="oBots">Rivais</label><select id="oBots"><option>0</option><option>3</option><option selected>5</option><option>7</option><option>11</option></select></div>
   <div class="opt"><label for="oSnd">Som</label><select id="oSnd"><option value="1">Ligado</option><option value="0">Desligado</option></select></div>
+  <button type="button" data-go="credits">Créditos</button>
   <button type="button" class="go" data-go="main">Pronto</button>
+</section>
+
+<section class="panel" id="credits" hidden>
+  <div class="top"><button type="button" data-go="options">← Voltar</button><h2>Créditos</h2></div>
+  <ul id="credList" class="mut" style="padding-left:18px;line-height:1.5"></ul>
+  <p class="mut">Para mudar ou completar, edite os arquivos <b>creditos.txt</b> nas pastas de <b>arte</b> no GitHub (uma linha por crédito).</p>
 </section>
 
 <section class="panel" id="friends" hidden>
@@ -1240,10 +1247,10 @@ function updHud() {
 }
 
 /* ================= Menus ================= */
-const panels = ['main', 'garage', 'riders', 'tracks', 'options', 'help', 'friends'];
+const panels = ['main', 'garage', 'riders', 'tracks', 'options', 'help', 'friends', 'credits'];
 function showUI(which) { $('#tClu').hidden = +save.clutch !== 1 || curSpec().ev; panels.forEach(p => $('#' + p).hidden = p !== which); const g = which === 'game'; $('#hud').hidden = !g; $('#pbtn').hidden = !g; $('#touch').hidden = !(g && (matchMedia('(pointer: coarse)').matches || touched)); $('#results').hidden = true; $('#pause').hidden = true; if (which === 'main') refreshSummary(); }
 let touched = false; addEventListener('touchstart', () => { touched = true; }, { passive: true });
-$$('[data-go]').forEach(b => b.addEventListener('click', () => { showUI(b.dataset.go); if (b.dataset.go === 'garage') renderGarage(); if (b.dataset.go === 'riders') renderRiders(); if (b.dataset.go === 'tracks') renderTracks(); if (b.dataset.go === 'friends') renderFriends(); }));
+$$('[data-go]').forEach(b => b.addEventListener('click', () => { showUI(b.dataset.go); if (b.dataset.go === 'garage') renderGarage(); if (b.dataset.go === 'riders') renderRiders(); if (b.dataset.go === 'tracks') renderTracks(); if (b.dataset.go === 'friends') renderFriends(); if (b.dataset.go === 'credits') renderCredits(); }));
 $$('[data-mode]').forEach(b => b.addEventListener('click', () => startGame(b.dataset.mode)));
 function refreshSummary() { $('#sPlayer').textContent = NET.prof && NET.prof.name ? NET.prof.name : 'sem nome ainda'; const sp = curSpec(); $('#sMoto').textContent = sp.name + ' · ' + CATS[sp.cat]; $('#sRider').textContent = curRider().name; $('#sTrack').textContent = curTrackDef().name; }
 let gBrand = null, gCat = 'all';
@@ -1265,6 +1272,17 @@ async function fillBodies() {
   sel.value = save.body || ''; if (sel.value !== (save.body || '')) sel.value = '';
 }
 $('#oBody').onchange = e => { save.body = e.target.value; store(); XB.loading = null; XB.gltf = null; previewVehicle(); if (save.q === 'low') return; loadXbot().then(g => { if (g && PV && state === 'menu') attachXbot(PV); }); };
+/* créditos: linhas fixas + todos os arquivos creditos.txt dentro das pastas de arte */
+const CRED0 = ['Personagens e animações: Mixamo (Adobe).', 'Céus HDR e texturas: Poly Haven (CC0).', 'Motor 3D: three.js (licença MIT).'];
+async function renderCredits() {
+  const ul = $('#credList'), put = lines => { ul.innerHTML = ''; lines.forEach(t => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }); };
+  put([...CRED0, 'Carregando os créditos dos modelos…']); const out = [];
+  try { const g = ghRepos(); if (g) for (const repo of g.list) { const root = await ghList(g.owner, repo, 'arte'); if (!root) continue;
+    for (const d of root.filter(f => f.type === 'dir')) { const fs = await ghList(g.owner, repo, 'arte/' + d.name), c = fs && fs.find(f => /^cr[eé]ditos?\.txt$/i.test(f.name)); if (!c) continue;
+      try { const t = await (await fetch(c.url)).text(); t.split(/\r?\n/).map(x => x.trim()).filter(x => x && !x.startsWith('#')).forEach(x => out.includes(x) || out.push(x)); } catch { } }
+    if (out.length) break; } } catch { }
+  put([...out, ...CRED0]);
+}
 function renderRiders() { fillBodies(); const box2 = $('#rlist'); box2.innerHTML = ''; RIDERS.forEach(r => { const c = document.createElement('button'); c.type = 'button'; c.className = 'card' + (r.id === save.rider ? ' on' : ''); c.style.setProperty('--bc', r.jersey); const b = document.createElement('b'); b.textContent = '#' + r.num + ' ' + r.name; const s1 = document.createElement('small'); s1.textContent = r.from; const s2 = document.createElement('small'); s2.textContent = r.perk; c.append(b, s1, s2); c.onclick = () => { save.rider = r.id; store(); previewVehicle(); renderRiders(); }; box2.appendChild(c); }); }
 function renderTracks() { const box2 = $('#tlist'); box2.innerHTML = ''; TRACKS.forEach(t => { const c = document.createElement('button'); c.type = 'button'; c.className = 'card' + (t.id === save.track ? ' on' : ''); c.style.setProperty('--bc', t.dirt); const b = document.createElement('b'); b.textContent = t.name; const s1 = document.createElement('small'); s1.textContent = t.surf + '. ' + t.desc; const s2 = document.createElement('small'); const bests = Object.keys(save.best).filter(k => k.startsWith(t.id + '|')).map(k => save.best[k]); s2.textContent = 'Melhor volta: ' + (bests.length ? fmt(Math.min(...bests)) : '—') + ' · Freestyle: ' + (save.bestFree[t.id] || 0).toLocaleString('pt-BR') + ' pts'; c.append(b, s1, s2); c.onclick = () => { if (save.track !== t.id) { save.track = t.id; store(); buildWorld(); previewVehicle(); } renderTracks(); }; box2.appendChild(c); }); }
 function previewVehicle() { SP = curSpec(); RD = curRider(); if (PV) scene.remove(PV.root); PV = buildVehicle(SP, RD); scene.add(PV.root); attachXbot(PV); bots.forEach(b => scene.remove(b.V.root)); bots = []; placePlayer(6, 0); applyPose(0); }
