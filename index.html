@@ -29,6 +29,13 @@ button:focus-visible, select:focus-visible { outline: 3px solid var(--acc); outl
 .panel.wide { width: min(760px, 100%); }
 .logo { margin: 0; font: 400 clamp(40px, 6vw, 58px)/1 "Racing Sans One", "Barlow Condensed", sans-serif; }
 .logo span { color: var(--acc); }
+.studio { display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; font: 400 clamp(20px, 2.6vw, 26px)/1 "Racing Sans One", "Barlow Condensed", sans-serif; letter-spacing: .02em; opacity: .92; }
+.studio svg { width: 1.15em; height: 1.15em; flex: none; }
+.studio .ink { fill: none; stroke: #e9a750; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 60; animation: stInk 1.4s cubic-bezier(.2,.8,.2,1) both; }
+.studio .dot { fill: #dcdee4; transform-origin: 18px 6px; animation: stPop .5s .9s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes stInk { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
+@keyframes stPop { from { transform: scale(0); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .studio .ink, .studio .dot { animation: none; } }
 h2 { margin: 0; font-size: 30px; font-weight: 800; line-height: 1.05; }
 h3 { margin: 6px 0 0; font-size: 15px; color: var(--mut); font-weight: 700; letter-spacing: .03em; }
 .mut { color: var(--mut); font-weight: 500; margin: 0; }
@@ -142,6 +149,7 @@ tr.me td { color: var(--acc); font-weight: 800; }
 
 <section class="panel" id="main" hidden>
   <h1 class="logo">Fantasy <span>MX</span></h1>
+  <div class="studio"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ink" d="M3 19c3-1 4-7 7-8s3 5 6 4 3-6 5-8"/><circle class="dot" cx="18" cy="6" r="2"/></svg>Fantasy Studio</div>
   <p class="mut">Motocross 3D com física de moto de verdade, rivais, quadriciclos e manobras.</p>
   <div class="sum"><span>Jogador</span><b id="sPlayer">—</b><span>Moto</span><b id="sMoto"></b><span>Piloto</span><b id="sRider"></b><span>Pista</span><b id="sTrack"></b></div>
   <h3>Jogar</h3>
