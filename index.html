@@ -258,7 +258,7 @@ const fmt = t => { if (t == null) return '—'; const m = Math.floor(t / 60), s 
 const V3 = THREE.Vector3;
 
 /* ================= Dados: marcas, motos, pilotos e pistas ================= */
-const CATS = { cross: 'Motocross', mini: 'Mini', enduro: 'Enduro / Off-road', trilha: 'Trilha', bigtrail: 'Big Trail', atv: 'Quadriciclo' };
+const CATS = { cross: 'Motocross', mini: 'Mini', enduro: 'Enduro / Off-road', trilha: 'Trilha', bigtrail: 'Big Trail', atv: 'Quadriciclo', eletrica: 'Elétrica' };
 const BRANDS = [
   { id: 'ferox', name: 'Ferox', from: 'Áustria', col: '#ff6a00', sec: '#18181c', m: [['Ferox 50 Mini', 'mini', 50, 2], ['Ferox 65 Mini', 'mini', 65, 2], ['Ferox 85 Cross', 'mini', 85, 2], ['Ferox 125 Cross', 'cross', 125, 2], ['Ferox 250 Cross', 'cross', 250, 4], ['Ferox 350 Cross', 'cross', 350, 4], ['Ferox 450 Cross', 'cross', 450, 4], ['Ferox 300 Enduro', 'enduro', 300, 2], ['Ferox 500 Enduro', 'enduro', 500, 4], ['Ferox 890 Aventura', 'bigtrail', 890, 4], ['Ferox 1290 Aventura', 'bigtrail', 1290, 4], ['Ferox 525 Quad', 'atv', 525, 4]] },
   { id: 'rubra', name: 'Rubra', from: 'Japão', col: '#e3101b', sec: '#f2f2f2', m: [['Rubra 110 Kids', 'mini', 110, 4], ['Rubra 150 Cross', 'mini', 150, 4], ['Rubra 230 Trilha', 'trilha', 230, 4], ['Rubra 250 Cross', 'cross', 250, 4], ['Rubra 450 Cross', 'cross', 450, 4], ['Rubra 450 Enduro', 'enduro', 450, 4], ['Rubra 300 Trilha', 'trilha', 300, 4], ['Rubra 1100 Aventura', 'bigtrail', 1100, 4], ['Rubra 420 Quad', 'atv', 420, 4]] },
@@ -267,10 +267,15 @@ const BRANDS = [
   { id: 'nordvik', name: 'Nordvik', from: 'Suécia', col: '#f4f4f4', sec: '#1d3f8f', m: [['Nordvik 65 Mini', 'mini', 65, 2], ['Nordvik 85 Cross', 'mini', 85, 2], ['Nordvik 125 Cross', 'cross', 125, 2], ['Nordvik 250 Cross', 'cross', 250, 2], ['Nordvik 450 Cross', 'cross', 450, 4], ['Nordvik 300 Enduro', 'enduro', 300, 2], ['Nordvik 701 Aventura', 'bigtrail', 701, 4]] },
   { id: 'brava', name: 'Brava', from: 'Espanha', col: '#c8102e', sec: '#151515', m: [['Brava 65 Mini', 'mini', 65, 2], ['Brava 250 Cross', 'cross', 250, 4], ['Brava 350 Enduro', 'enduro', 350, 4], ['Brava 450 Cross', 'cross', 450, 4], ['Brava 300 Enduro', 'enduro', 300, 2]] },
   { id: 'tropeiro', name: 'Tropeiro', from: 'Brasil', col: '#f2c200', sec: '#151515', m: [['Tropeiro 90 Mini', 'mini', 90, 4], ['Tropeiro 125 Trilha', 'trilha', 125, 4], ['Tropeiro 150 Cross', 'cross', 150, 4], ['Tropeiro 250 Cross', 'cross', 250, 4], ['Tropeiro 250 Quad', 'atv', 250, 4]] },
+  /* elétricas: [nome, 'eletrica', kW de pico, 0, peso kg, km/h] — marcas inventadas, no estilo das bikes elétricas de trilha */
+  { id: 'zunido', name: 'Zunido', from: 'China', col: '#8f98a3', sec: '#141414', m: [['Zunido Abelha Leve', 'eletrica', 6, 0, 50, 75], ['Zunido Abelha Ultra', 'eletrica', 12.5, 0, 70, 90], ['Zunido Tempestade', 'eletrica', 22.5, 0, 120, 110]] },
+  { id: 'ferrao', name: 'Ferrão', from: 'China', col: '#21c4d6', sec: '#141414', m: [['Ferrão Mini', 'eletrica', 4, 0, 42, 55], ['Ferrão Sting R', 'eletrica', 8, 0, 60, 85], ['Ferrão MX', 'eletrica', 10, 0, 65, 90], ['Ferrão XXX', 'eletrica', 15, 0, 75, 100]] },
+  { id: 'ionica', name: 'Iônica', from: 'Israel', col: '#e8e8e8', sec: '#e4002b', m: [['Iônica IN 10', 'eletrica', 10, 0, 68, 90], ['Iônica Cross 20', 'eletrica', 20, 0, 95, 105]] },
   { id: 'serrana', name: 'Serrana', from: 'Brasil', col: '#0f2f6b', sec: '#ff8a00', m: [['Serrana 110 Mini', 'mini', 110, 4], ['Serrana 150 Trilha', 'trilha', 150, 4], ['Serrana 230 Trilha', 'trilha', 230, 4], ['Serrana 250 Cross', 'cross', 250, 4]] },
 ];
 function makeSpec(brand, m) {
   const [name, cat, cc, st] = m, two = st === 2, atv = cat === 'atv';
+  if (cat === 'eletrica') return makeEV(brand, m);
   const kw = cc * (two ? .175 : .128) * { mini: .9, cross: 1, enduro: .9, trilha: .62, bigtrail: .78, atv: .72 }[cat];
   const mass = { mini: 48 + cc * .13, cross: 90 + cc * .045, enduro: 100 + cc * .035, trilha: 105 + cc * .06, bigtrail: 165 + cc * .045, atv: 165 + cc * .06 }[cat];
   const scale = cat === 'mini' ? clamp(.6 + cc / 520, .62, .9) : cat === 'bigtrail' ? 1.07 : cat === 'trilha' ? .95 : 1;
@@ -292,6 +297,21 @@ function makeSpec(brand, m) {
   sp.landV = { mini: 13, cross: 15, enduro: 14, trilha: 11, bigtrail: 9.5, atv: 12 }[cat];
   return sp;
 }
+/* moto elétrica: força total desde zero, uma marcha só, sem embreagem e sem escapamento */
+function makeEV(brand, m) {
+  const [name, cat, kwP, , kg, kmh] = m, light = kg < 80;
+  const sp = makeSpec(brand, [name, light ? 'mini' : 'cross', light ? 120 : 250, 4]);
+  const scale = light ? clamp(.78 + kg / 500, .8, .92) : .97, rider = 74, M = kg + rider, travel = (light ? .24 : .29) * scale;
+  Object.assign(sp, { cat, cc: kwP, ev: true, two: false, kw: kwP * .85, hp: Math.round(kwP * 1.36), mass: kg, m: M, scale, travel, vmax: kmh / 3.6,
+    wb: 1.4 * scale, r: .34 * scale, axY: -.28 * scale, trick: 1.08, land: .95, air: 1.08, rpmMax: 9000, landV: 13 });
+  sp.P = kwP * 1000 * .8; sp.Fmax = M * 9.81 * 1.05; sp.k = (M * 9.81 / 2) / (travel * .32); sp.c0 = (M * 9.81 / 2) / sp.k;
+  sp.aY = sp.axY + travel - sp.c0; sp.dc = 2 * .32 * Math.sqrt(sp.k * M / 2); sp.dr = sp.dc * 1.4; sp.I = M * Math.pow(.56 * scale, 2);
+  sp.tr = travel * 1.15; sp.kr = sp.k / 1.15; sp.c0r = (M * 9.81 / 2) / sp.kr; sp.aYr = sp.aY - .05 * scale; sp.dcr = 2 * .32 * Math.sqrt(sp.kr * M / 2); sp.drr = sp.dcr * 1.4;
+  sp.drop = (sp.aY - travel + sp.c0) - (sp.aYr - sp.tr + sp.c0r); sp.rake = Math.atan2(sp.drop, sp.wb);
+  sp.W = [{ t: sp.tr, k: sp.kr, aY: sp.aYr, dc: sp.dcr, dr: sp.drr, c0: sp.c0r }, { t: sp.travel, k: sp.k, aY: sp.aY, dc: sp.dc, dr: sp.dr, c0: sp.c0 }];
+  return sp;
+}
+const gearsOf = sp => sp.ev ? 1 : sp.cat === 'mini' ? 4 : sp.cat === 'bigtrail' ? 6 : 5;
 const ALL = []; BRANDS.forEach(b => b.m.forEach(m => ALL.push(makeSpec(b, m))));
 const RIDERS = [
   { id: 'rafa', name: 'Rafa Lima', from: 'Brasil', num: 22, jersey: '#e6e9ee', acc: '#1d2a6b', acc2: '#2fa8e0', pants: '#e6e9ee', helmet: '#7d838c', glove: '#2a9aa6', boot: '#e9e9e9', perk: 'Estilo no ar: whip mais forte', trick: 1.1 },
@@ -636,16 +656,20 @@ function buildVehicle(sp, rider, ghost) {
     [-1, 1].forEach(sd => { const up = limbMesh(.04, .04, mGold); seg(up, V.head.clone().setZ(sd * .1), V.head.clone().addScaledVector(V.forkDir, .4).setZ(sd * .1)); vis.add(up); const lo = limbMesh(.03, .03, mMet); seg(lo, new V3(0, 0, sd * .1), new V3(0, 0, sd * .1).addScaledVector(V.forkDir, -.42)); forkLow.add(lo); });
     V.swing = [-1, 1].map(sd => { const m = new THREE.Mesh(new THREE.BoxGeometry(.06, 1, .05), mMet); m.castShadow = true; m.userData.z = sd * .1; vis.add(m); return m; });
     const shock = limbMesh(.035, .035, M('#e9a750', .5, .3)); seg(shock, new V3(-.18, .25, 0), new V3(-.36, -.1, 0)); vis.add(shock);
-    vis.add(box(.42, .36, .26, M('#3a3d44', .6, .3), .05, -.14, 0), box(.2, .22, .22, M('#4b4f58', .5, .4), .14, .09, 0));
+    if (sp.ev) { /* bateria grande no lugar do motor + motor elétrico redondo perto da balança */
+      const mBat = M('#1c1e22', .55, .35); vis.add(box(.52, .44, .24, mBat, .06, .02, 0)); [-1, 1].forEach(sd => { const led = box(.44, .025, .005, M('#2ee6ff', .3, 0), .06, .06, sd * .123); led.material.emissive = CL('#19c6e0'); led.material.emissiveIntensity = .9; vis.add(led); });
+      const mot = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .2, 20), M('#6e737b', .35, .8)); mot.rotation.x = Math.PI / 2; mot.position.set(-.08, -.24, 0); mot.castShadow = true; vis.add(mot);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .21, 14), M(br.col, .4, .4)); cap.rotation.x = Math.PI / 2; cap.position.copy(mot.position); vis.add(cap); }
+    else vis.add(box(.42, .36, .26, M('#3a3d44', .6, .3), .05, -.14, 0), box(.2, .22, .22, M('#4b4f58', .5, .4), .14, .09, 0));
     [[V.head, new V3(-.12, .14, 0)], [V.head, new V3(.28, -.32, 0)], [new V3(.28, -.32, 0), new V3(-.04, -.37, 0)], [new V3(-.04, -.37, 0), new V3(-.14, -.05, 0)]].forEach(([a, b]) => [-1, 1].forEach(sd => { const t = limbMesh(.03, .03, big ? mBlack : mS); seg(t, a.clone().setZ(sd * .08), b.clone().setZ(sd * .08)); vis.add(t); }));
-    const ex = new THREE.CatmullRomCurve3([new V3(.24, .06, .1), new V3(.38, -.14, .13), new V3(.12, -.32, .17), new V3(-.25, -.08, .19), new V3(-.5, .1, .19)]);
+    if (!sp.ev) { const ex = new THREE.CatmullRomCurve3([new V3(.24, .06, .1), new V3(.38, -.14, .13), new V3(.12, -.32, .17), new V3(-.25, -.08, .19), new V3(-.5, .1, .19)]);
     const exm = new THREE.Mesh(new THREE.TubeGeometry(ex, 24, .035, 8), M('#8c8f96', .35, .8)); exm.castShadow = true; vis.add(exm);
-    const muf = limbMesh(.065, .06, big ? M('#9ca1a8', .3, .8) : M('#c8ccd2', .35, .7)); seg(muf, new V3(-.48, .1, .19), new V3(-.98, .27, .19)); vis.add(muf);
+    const muf = limbMesh(.065, .06, big ? M('#9ca1a8', .3, .8) : M('#c8ccd2', .35, .7)); seg(muf, new V3(-.48, .1, .19), new V3(-.98, .27, .19)); vis.add(muf); }
     vis.add(extr([[-.18, .33], [-1.1, .27], [-1.14, .2], [-.64, .12], [-.4, 0], [-.16, .12]], .27, mC));
     vis.add(extr(big ? [[-.05, .46], [.42, .52], [.56, .26], [.34, -.02], [-.02, .14]] : [[0, .38], [.36, .4], [.46, .22], [.32, 0], [.06, .12]], big ? .5 : .36, mC));
-    vis.add(extr(big ? [[.4, .36], [.7, .3], [.85, .12], [.78, .1], [.62, .2], [.42, .26]] : [[.36, .30], [.62, .33], [1.02, .22], [1.06, .15], [.62, .24], [.38, .22]], .15, cat === 'cross' || cat === 'mini' ? mC : mS));
+    vis.add(extr(big ? [[.4, .36], [.7, .3], [.85, .12], [.78, .1], [.62, .2], [.42, .26]] : [[.36, .30], [.62, .33], [1.02, .22], [1.06, .15], [.62, .24], [.38, .22]], .15, cat === 'cross' || cat === 'mini' || cat === 'eletrica' ? mC : mS));
     vis.add(extr(big ? [[.16, .52], [-.3, .5], [-.3, .58], [-.82, .5], [-.84, .42], [.16, .44]] : [[.14, .4 - (low ? .04 : 0)], [-.8, .34 - (low ? .04 : 0)], [-.82, .29 - (low ? .04 : 0)], [.12, .33 - (low ? .04 : 0)]], .23, new THREE.MeshStandardMaterial({ map: TX.seat().map, normalMap: TX.seat().nrm, roughness: .75 })));
-    if (cat === 'cross' || cat === 'mini') { const fp = extr([[.45, .52], [.6, .5], [.55, .28], [.42, .32]], .22, mPlate); vis.add(fp); const fn = new THREE.Mesh(new THREE.PlaneGeometry(.17, .17), new THREE.MeshStandardMaterial({ map: numT })); fn.position.set(.6, .41, 0); fn.rotation.y = Math.PI / 2; fn.rotation.x = .2; vis.add(fn); }
+    if (cat === 'cross' || cat === 'mini' || cat === 'eletrica') { const fp = extr([[.45, .52], [.6, .5], [.55, .28], [.42, .32]], .22, mPlate); vis.add(fp); const fn = new THREE.Mesh(new THREE.PlaneGeometry(.17, .17), new THREE.MeshStandardMaterial({ map: numT })); fn.position.set(.6, .41, 0); fn.rotation.y = Math.PI / 2; fn.rotation.x = .2; vis.add(fn); }
     else { const hl = box(.08, .2, .22, mS, .53, .36, 0); hl.rotation.z = -.35; vis.add(hl); const lamp = new THREE.Mesh(new THREE.CircleGeometry(.07, 16), new THREE.MeshStandardMaterial({ color: '#fff6d8', emissive: '#fff2c0', emissiveIntensity: .8 })); lamp.position.set(.58, .37, 0); lamp.rotation.y = Math.PI / 2; vis.add(lamp); }
     if (big) { const ws = new THREE.Mesh(new THREE.PlaneGeometry(.34, .32), new THREE.MeshStandardMaterial({ color: '#a9c7dd', transparent: true, opacity: .45, side: THREE.DoubleSide })); ws.position.set(.56, .6, 0); ws.rotation.set(0, Math.PI / 2, -.35); vis.add(ws); [-1, 1].forEach(sd => vis.add(box(.48, .36, .2, M('#7d8188', .4, .7), -.72, .2, sd * .33))); vis.add(box(.32, .1, .34, mBlack, -.25, -.37, 0)); }
     if (cat === 'enduro' || big) [-1, 1].forEach(sd => vis.add(box(.12, .05, .06, mS, .3, .62, sd * .41)));
@@ -653,7 +677,7 @@ function buildVehicle(sp, rider, ghost) {
     [-1, 1].forEach(sd => { const sn = new THREE.Mesh(new THREE.PlaneGeometry(.26, .16), new THREE.MeshStandardMaterial({ map: numT })); sn.position.set(-.5, .18, sd * .15); if (sd < 0) sn.rotation.y = Math.PI; vis.add(sn); });
     const decal = textTex(br.name.toUpperCase(), br.col === '#f4f4f4' ? br.sec : br.col, br.col === '#f2c200' || br.col === '#f4f4f4' ? '#111111' : '#ffffff', 256, 64);
     [-1, 1].forEach(sd => { const dm = new THREE.Mesh(new THREE.PlaneGeometry(.3, .075), new THREE.MeshStandardMaterial({ map: decal, roughness: .4 })); dm.position.set(.24, .22, sd * (big ? .27 : .2)); dm.rotation.z = -.25; if (sd < 0) dm.rotation.y = Math.PI; vis.add(dm);
-      const rad = box(.05, .26, .05, M('#2a2c31', .5, .5), .3, .1, sd * .16); vis.add(rad); vis.add(box(.12, .03, .05, M('#9aa0a8', .4, .8), -.12, -.16, sd * .27)); });
+      if (!sp.ev) { const rad = box(.05, .26, .05, M('#2a2c31', .5, .5), .3, .1, sd * .16); vis.add(rad); } vis.add(box(.12, .03, .05, M('#9aa0a8', .4, .8), -.12, -.16, sd * .27)); });
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .01, 24), M('#a8adb4', .3, .9)); disc.rotation.x = Math.PI / 2; disc.position.z = -.07; forkLow.add(disc);
     const chain = limbMesh(.012, .012, M('#3a3a3a', .5, .7)); seg(chain, new V3(.0, -.12, .12), new V3(-.74, -.29, .12)); vis.add(chain);
     const bar = limbMesh(.016, .016, M('#3a3d44', .4, .6)); seg(bar, new V3(.35, .6, -.4), new V3(.35, .6, .4)); vis.add(bar);
@@ -871,11 +895,11 @@ function plStep(dt) {
   const onTrack = Math.abs(pl.d) < TR.W / 2 + 2, mu = (onTrack ? TD.mu : .75) * (RD.grip || 1), rr = onTrack ? TD.rr : .06, drive = state === 'run' && !crashed;
   if (grounded) {
     const n0 = pl.gnd[0] ? pl.n[0] : pl.n[1]; tv.copy(flatF).addScaledVector(n0, -flatF.dot(n0)).normalize(); pl.gp = Math.asin(clamp(tv.y, -1, 1));
-    const GN = sp.cat === 'mini' ? 4 : sp.cat === 'bigtrail' ? 6 : 5, gv = sp.vmax * (RD.speed || 1) / GN; pl.shiftT -= dt;
+    const GN = gearsOf(sp), gv = sp.vmax * (RD.speed || 1) / GN; pl.shiftT -= dt;
     if (!+save.manual && pl.shiftT <= 0) { if (Math.abs(vf) / ((pl.gear + 1) * gv) > .97 && pl.gear < GN - 1) { pl.gear++; pl.shiftT = .22; } else if (pl.gear > 0 && Math.abs(vf) / (pl.gear * gv) < .66) { pl.gear--; pl.shiftT = .22; } }
     pl.gear = clamp(pl.gear, 0, GN - 1); const rf = Math.abs(vf) / ((pl.gear + 1) * gv); pl.rf = rf; pl.lim = rf > 1.03;
-    const curve = rf > 1.03 ? 0 : clamp(.38 + 1.25 * rf - .55 * rf * rf, .3, 1) * (pl.gear > 0 && rf < .3 ? .55 + rf * 1.5 : 1);
-    const manC = +save.clutch === 1, eng = manC ? 1 - pl.clutch : 1;
+    const curve = rf > 1.03 ? 0 : sp.ev ? 1 : clamp(.38 + 1.25 * rf - .55 * rf * rf, .3, 1) * (pl.gear > 0 && rf < .3 ? .55 + rf * 1.5 : 1);
+    const manC = +save.clutch === 1 && !sp.ev, eng = manC ? 1 - pl.clutch : 1;
     if (manC) { const tgt = pl.clutch > .5 || state === 'count' ? pl.thr * 1.05 : Math.max(rf, pl.thr * .4); pl.frpm += (tgt - pl.frpm) * Math.min(1, dt * (pl.clutch > .5 ? 5 : 3 + eng * 6)); if (pl.stalled) pl.frpm = 0; }
     if (manC && state === 'run' && !pl.stalled && pl.clutch < .2 && Math.abs(vf) < 1.5 && pl.gear === 0 && pl.frpm < .1) { pl.stalled = true; big('Motor morreu!', 'Puxe a embreagem (Shift) para ligar de novo', 2.5); }
     if (pl.stalled && pl.clutch > .8) { pl.stalled = false; pl.frpm = .25; }
@@ -949,7 +973,7 @@ function lostTricks() { trick.list = []; trick.pts = 0; trick.whipMax = 0; trick
 let bots = [];
 function makeBots(n, roster) {
   bots.forEach(b => scene.remove(b.V.root)); bots = [];
-  const pool = RIDERS.filter(r => r.id !== RD.id), cat = SP.cat === 'atv' ? ['atv'] : SP.cat === 'mini' ? ['mini'] : ['cross', 'enduro'];
+  const pool = RIDERS.filter(r => r.id !== RD.id), cat = SP.cat === 'atv' ? ['atv'] : SP.ev ? ['eletrica'] : SP.cat === 'mini' ? ['mini'] : ['cross', 'enduro'];
   const models = ALL.filter(s => cat.includes(s.cat) && s.name !== SP.name);
   for (let i = 0; i < n; i++) {
     const R0 = roster && roster[i], sp = R0 ? R0.sp : models[(i * 3 + 1) % models.length], rd = R0 ? R0.rd : pool[i % pool.length], V = buildVehicle(sp, rd); scene.add(V.root); attachXbot(V, true);
@@ -1014,7 +1038,7 @@ function respawn() {
 }
 let bigT = 0; function big(t, s, dur) { const e = $('#big'); e.textContent = t; if (s) { const sm = document.createElement('small'); sm.textContent = s; e.appendChild(sm); } bigT = dur || 0; }
 function finishQuali() {
-  state = 'done'; const my = bestLapRun || raceT, pool = RIDERS.filter(r => r.id !== RD.id), cat = SP.cat === 'atv' ? ['atv'] : SP.cat === 'mini' ? ['mini'] : ['cross', 'enduro'], models = ALL.filter(s => cat.includes(s.cat) && s.name !== SP.name), nB = +save.bots;
+  state = 'done'; const my = bestLapRun || raceT, pool = RIDERS.filter(r => r.id !== RD.id), cat = SP.cat === 'atv' ? ['atv'] : SP.ev ? ['eletrica'] : SP.cat === 'mini' ? ['mini'] : ['cross', 'enduro'], models = ALL.filter(s => cat.includes(s.cat) && s.name !== SP.name), nB = +save.bots;
   const roster = []; for (let i = 0; i < nB; i++) { const sp = models[(i * 3 + 1) % models.length], skill = .8 + (i % 4) * .045 + Math.random() * .04; roster.push({ sp, rd: pool[i % pool.length], skill, t: TR.L / (sp.vmax * skill * .58) * (.97 + Math.random() * .06) }); }
   const all = [{ me: true, name: RD.name, bike: SP.name, t: my }, ...roster.map(r => ({ name: r.rd.name, bike: r.sp.name, t: r.t, r }))].sort((a, b) => a.t - b.t);
   WK = { phase: 'race', roster: all.filter(x => !x.me).map(x => x.r), myPos: all.findIndex(x => x.me) + 1 };
@@ -1096,8 +1120,8 @@ const SND = { c: null, sp: null,
     this.am = c.createOscillator(); this.am.type = 'square'; this.amG = c.createGain(); this.amG.gain.value = 0; this.am.connect(this.amG); this.amG.connect(this.eg.gain); this.am.start();
     const buf = c.createBuffer(1, c.sampleRate, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const ns = c.createBufferSource(), bp = c.createBiquadFilter(); this.ng = c.createGain(); ns.buffer = buf; ns.loop = true; bp.type = 'bandpass'; bp.frequency.value = 700; this.ng.gain.value = 0; ns.connect(bp); bp.connect(this.ng); this.ng.connect(m); ns.start(); } catch { this.c = null; } },
-  start(sp) { this.init(); if (!this.c) return; if (this.c.state === 'suspended') this.c.resume(); this.sp = sp; if (sp.two) this.o1.type = 'square'; else this.o1.setPeriodicWave(this.wave); this.o2.type = sp.two ? 'sawtooth' : 'square'; },
-  update(rpm, thr, wind, on) { if (!this.c || !this.sp) return; const t = this.c.currentTime, f = rpm / 60 * (this.sp.two ? 1 : .5) * (this.sp.cc < 150 ? 1.6 : 1); this.o1.frequency.setTargetAtTime(f, t, .03); this.o2.frequency.setTargetAtTime(f * .5, t, .03); this.lp.frequency.setTargetAtTime(300 + rpm * .1 + thr * 900, t, .05); const lv = on ? .08 + thr * .2 : 0; this.eg.gain.setTargetAtTime(lv, t, .08); this.am.frequency.setTargetAtTime(rpm / 120, t, .03); this.amG.gain.setTargetAtTime(lv * (this.sp.two ? .25 : .55), t, .08); this.ng.gain.setTargetAtTime(on ? Math.min(.2, wind) : 0, t, .1); },
+  start(sp) { this.init(); if (!this.c) return; if (this.c.state === 'suspended') this.c.resume(); this.sp = sp; if (sp.ev) { this.o1.type = 'sine'; this.o2.type = 'triangle'; return; } if (sp.two) this.o1.type = 'square'; else this.o1.setPeriodicWave(this.wave); this.o2.type = sp.two ? 'sawtooth' : 'square'; },
+  update(rpm, thr, wind, on) { if (!this.c || !this.sp) return; if (this.sp.ev) { /* zumbido do motor elétrico: agudo que sobe com a velocidade */ const t = this.c.currentTime, f = 180 + rpm * .2; this.o1.frequency.setTargetAtTime(f, t, .05); this.o2.frequency.setTargetAtTime(f * 1.5, t, .05); this.lp.frequency.setTargetAtTime(1800 + thr * 2500, t, .05); this.eg.gain.setTargetAtTime(on ? .015 + thr * .05 : 0, t, .08); this.amG.gain.setTargetAtTime(0, t, .05); this.ng.gain.setTargetAtTime(on ? Math.min(.22, wind * 1.1) : 0, t, .1); return; } const t = this.c.currentTime, f = rpm / 60 * (this.sp.two ? 1 : .5) * (this.sp.cc < 150 ? 1.6 : 1); this.o1.frequency.setTargetAtTime(f, t, .03); this.o2.frequency.setTargetAtTime(f * .5, t, .03); this.lp.frequency.setTargetAtTime(300 + rpm * .1 + thr * 900, t, .05); const lv = on ? .08 + thr * .2 : 0; this.eg.gain.setTargetAtTime(lv, t, .08); this.am.frequency.setTargetAtTime(rpm / 120, t, .03); this.amG.gain.setTargetAtTime(lv * (this.sp.two ? .25 : .55), t, .08); this.ng.gain.setTargetAtTime(on ? Math.min(.2, wind) : 0, t, .1); },
   thud(v) { if (!this.c) return; const c = this.c, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(35, t + .25); g.gain.setValueAtTime(Math.min(.6, v * .05), t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g); g.connect(this.m); o.start(t); o.stop(t + .32); },
   vol() { if (this.c) this.m.gain.setTargetAtTime(+save.snd ? .45 : 0, this.c.currentTime, .05); }
 };
@@ -1108,7 +1132,7 @@ const TKEYS = { KeyJ: 'cancan', KeyK: 'superman', KeyL: 'nacnac', KeyU: 'heel', 
 let touchTrick = null, padTrick = null;
 addEventListener('keydown', e => { if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return; K[e.code] = 1; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (e.code === 'Escape' || e.code === 'KeyP') togglePause(); if (e.code === 'KeyC') { save.cam = (+save.cam + 1) % 3; store(); $('#oCam').value = save.cam; }
-  if (+save.manual && SP && (state === 'run' || state === 'count')) { const GN = SP.cat === 'mini' ? 4 : SP.cat === 'bigtrail' ? 6 : 5; if (e.code === 'KeyE') { pl.gear = Math.min(GN - 1, pl.gear + 1); pl.shiftT = .2; } if (e.code === 'KeyQ') { pl.gear = Math.max(0, pl.gear - 1); pl.shiftT = .2; } }
+  if (+save.manual && SP && (state === 'run' || state === 'count')) { const GN = gearsOf(SP); if (e.code === 'KeyE') { pl.gear = Math.min(GN - 1, pl.gear + 1); pl.shiftT = .2; } if (e.code === 'KeyQ') { pl.gear = Math.max(0, pl.gear - 1); pl.shiftT = .2; } }
   if (e.code === 'KeyR' && state === 'run') { state = 'crash'; crashT = 9; } });
 addEventListener('keyup', e => { K[e.code] = 0; });
 addEventListener('blur', () => { for (const k in K) K[k] = 0; TK.gas = TK.brake = 0; stick.x = stick.y = 0; touchTrick = null; });
@@ -1148,9 +1172,9 @@ function drawMap() { mx.clearRect(0, 0, 260, 260); if (!mapBase) return; mx.draw
 let hudT = 0;
 function updHud() {
   const vf = Math.abs(pl.vel.dot(flatF)), kmh = Math.round(pl.vel.length() * 3.6); $('#spd').firstChild.textContent = kmh;
-  const air = !(pl.gnd[0] || pl.gnd[1]), mc = +save.clutch === 1 && (pl.clutch > .3 || pl.stalled || state === 'count'), rpmT = mc ? (pl.stalled ? 0 : pl.frpm * SP.rpmMax * .95 + 1400) : state === 'count' ? 1800 + pl.thr * 7000 : (pl.gear === 0 && pl.rf < .35 ? Math.max(pl.rf, pl.thr * .55) : air || pl.wspin > .05 ? Math.max(pl.rf, pl.thr * .95) : pl.rf) * SP.rpmMax * .92 + 1500 * (1 - pl.rf);
+  const air = !(pl.gnd[0] || pl.gnd[1]), mc = +save.clutch === 1 && !SP.ev && (pl.clutch > .3 || pl.stalled || state === 'count'), rpmT = mc ? (pl.stalled ? 0 : pl.frpm * SP.rpmMax * .95 + 1400) : state === 'count' ? 1800 + pl.thr * 7000 : (pl.gear === 0 && pl.rf < .35 ? Math.max(pl.rf, pl.thr * .55) : air || pl.wspin > .05 ? Math.max(pl.rf, pl.thr * .95) : pl.rf) * SP.rpmMax * .92 + 1500 * (1 - pl.rf);
   pl.rpm = lerp(pl.rpm, clamp(rpmT, 1500, SP.rpmMax) * (pl.lim && pl.thr > .5 ? (Math.random() < .5 ? .97 : 1) : 1), .35);
-  $('#gear').textContent = 'Marcha ' + (pl.gear + 1) + (+save.manual ? ' · manual' : ''); $('#rpm i').style.width = clamp(pl.rpm / SP.rpmMax, 0, 1) * 100 + '%';
+  $('#gear').textContent = SP.ev ? 'Elétrica · ' + Math.round(pl.thr * 100) + '%' : 'Marcha ' + (pl.gear + 1) + (+save.manual ? ' · manual' : ''); $('#rpm i').style.width = clamp(pl.rpm / SP.rpmMax, 0, 1) * 100 + '%';
   if (mode === 'free') { $('#pts').textContent = Math.round(freePts).toLocaleString('pt-BR'); $('#ftime').textContent = fmt(Math.max(0, freeT)).replace(/\.\d+$/, ''); }
   else { const me = lap * TR.L + pl.s, n = bots.length + 1, pos = 1 + bots.filter(b => (b.fin != null) || b.lap * TR.L + b.s > me).length; $('#pos').firstChild.textContent = (mode === 'race' ? pos : '—') + 'º '; $('#pos small').textContent = '/ ' + n;
     $('#lap').textContent = mode === 'quali' ? (lap === 0 ? 'Volta de aquecimento' : 'Volta lançada') : mode === 'race' ? 'Volta ' + Math.min(laps, lap + 1) + '/' + laps : 'Volta ' + (lap + 1); $('#lt').textContent = fmt(raceT - lapStart); $('#bl').textContent = 'Melhor volta: ' + fmt(bestLap); }
@@ -1159,7 +1183,7 @@ function updHud() {
 
 /* ================= Menus ================= */
 const panels = ['main', 'garage', 'riders', 'tracks', 'options', 'help', 'friends'];
-function showUI(which) { $('#tClu').hidden = +save.clutch !== 1; panels.forEach(p => $('#' + p).hidden = p !== which); const g = which === 'game'; $('#hud').hidden = !g; $('#pbtn').hidden = !g; $('#touch').hidden = !(g && (matchMedia('(pointer: coarse)').matches || touched)); $('#results').hidden = true; $('#pause').hidden = true; if (which === 'main') refreshSummary(); }
+function showUI(which) { $('#tClu').hidden = +save.clutch !== 1 || curSpec().ev; panels.forEach(p => $('#' + p).hidden = p !== which); const g = which === 'game'; $('#hud').hidden = !g; $('#pbtn').hidden = !g; $('#touch').hidden = !(g && (matchMedia('(pointer: coarse)').matches || touched)); $('#results').hidden = true; $('#pause').hidden = true; if (which === 'main') refreshSummary(); }
 let touched = false; addEventListener('touchstart', () => { touched = true; }, { passive: true });
 $$('[data-go]').forEach(b => b.addEventListener('click', () => { showUI(b.dataset.go); if (b.dataset.go === 'garage') renderGarage(); if (b.dataset.go === 'riders') renderRiders(); if (b.dataset.go === 'tracks') renderTracks(); if (b.dataset.go === 'friends') renderFriends(); }));
 $$('[data-mode]').forEach(b => b.addEventListener('click', () => startGame(b.dataset.mode)));
@@ -1171,7 +1195,7 @@ function renderGarage() {
   const cx = $('#cats'); cx.innerHTML = ''; [['all', 'Todas'], ...Object.entries(CATS)].forEach(([k, v]) => { const c = document.createElement('button'); c.type = 'button'; c.className = 'chip' + (k === gCat ? ' on' : ''); c.textContent = v; c.onclick = () => { gCat = k; renderGarage(); }; cx.appendChild(c); });
   const mx2 = $('#models'); mx2.innerHTML = ''; const list = ALL.filter(s => s.brand.id === gBrand && (gCat === 'all' || s.cat === gCat));
   if (!list.length) { const p = document.createElement('p'); p.className = 'mut'; p.textContent = 'Essa marca não tem modelos desse tipo. Escolha outro tipo.'; mx2.appendChild(p); }
-  list.forEach(s => { const c = document.createElement('button'); c.type = 'button'; c.className = 'card' + (s.name === save.model ? ' on' : ''); c.style.setProperty('--bc', s.brand.col); const b = document.createElement('b'); b.textContent = s.name; const sm = document.createElement('small'); sm.textContent = CATS[s.cat] + ' · ' + s.cc + ' cc · ' + (s.two ? '2 tempos' : '4 tempos'); const sm2 = document.createElement('small'); sm2.textContent = s.hp + ' cv · ' + s.mass + ' kg'; c.append(b, sm, sm2); c.onclick = () => { save.model = s.name; save.brand = s.brand.id; store(); previewVehicle(); renderGarage(); }; mx2.appendChild(c); });
+  list.forEach(s => { const c = document.createElement('button'); c.type = 'button'; c.className = 'card' + (s.name === save.model ? ' on' : ''); c.style.setProperty('--bc', s.brand.col); const b = document.createElement('b'); b.textContent = s.name; const sm = document.createElement('small'); sm.textContent = s.ev ? CATS[s.cat] + ' · ' + s.cc + ' kW · bateria' : CATS[s.cat] + ' · ' + s.cc + ' cc · ' + (s.two ? '2 tempos' : '4 tempos'); const sm2 = document.createElement('small'); sm2.textContent = s.hp + ' cv · ' + s.mass + ' kg'; c.append(b, sm, sm2); c.onclick = () => { save.model = s.name; save.brand = s.brand.id; store(); previewVehicle(); renderGarage(); }; mx2.appendChild(c); });
   const st = $('#mstats'); st.innerHTML = ''; const rows = [['Potência', sp.hp / 140, sp.hp + ' cv'], ['Peso', sp.mass / 260, sp.mass + ' kg'], ['Velocidade final', sp.vmax * 3.6 / 190, Math.round(sp.vmax * 3.6) + ' km/h'], ['Suspensão', sp.travel / .32, Math.round(sp.travel * 1000) + ' mm'], ['Manobras', sp.trick / 1.1, Math.round(sp.trick * 100) + '%']];
   const h = document.createElement('b'); h.style.gridColumn = '1/-1'; h.textContent = sp.name; st.appendChild(h);
   rows.forEach(([n, v, t]) => { const a = document.createElement('span'); a.textContent = n; const bar = document.createElement('div'); bar.className = 'bar'; const i = document.createElement('i'); i.style.width = clamp(v, .04, 1) * 100 + '%'; bar.appendChild(i); const e = document.createElement('em'); e.textContent = t; st.append(a, bar, e); });
