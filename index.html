@@ -807,6 +807,35 @@ function loadXbot() {
   return XB.loading;
 }
 const xbWanted = bot => save.q !== 'low' && (!bot || ['high', '4k', '8k'].includes(save.q));
+/* macacão de motocross pintado direto no corpo do boneco: camisa com mangas e faixas, calça com joelheira,
+   luvas e botas com fivelas, tudo nas cores do piloto escolhido. As regiões são achadas pelos ossos (pose de bind). */
+function gearMat(mesh, rd, joint, B) {
+  const sk = mesh.skeleton; if (!sk) return null; const bp = b => { let i = sk.bones.indexOf(b); if (i < 0 && b) i = sk.bones.findIndex(x => x.name === b.name); return i < 0 ? null : new V3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[i]).invert()); };
+  const hip = bp(B.hips), neck = bp(B.neck), aL = bp(B.armL), aR = bp(B.armR), fL = bp(B.foreL), hL = bp(B.handL), kL = bp(B.legL || B.shinL), tL = bp(B.footL);
+  if ([hip, neck, aL, aR, fL, hL, kL, tL].some(v => !v)) return null;
+  const up = neck.clone().sub(hip).normalize(), side = aL.clone().sub(aR); side.addScaledVector(up, -side.dot(up)).normalize(); const fwd = new V3().crossVectors(side, up);
+  const H = v => v.clone().sub(hip).dot(up), S = v => Math.abs(v.clone().sub(hip).dot(side)), L = H(neck) - H(tL);
+  const col = c => CL(c || '#222'), m = new THREE.MeshStandardMaterial({ color: 0xffffff, normalMap: TX.fabric().nrm, normalScale: new THREE.Vector2(.6, .6), roughness: .8, skinning: true });
+  const U = { uHip: { value: hip }, uUp: { value: up }, uSide: { value: side }, uFwd: { value: fwd }, uL: { value: L }, uNeck: { value: H(neck) }, uKnee: { value: H(kL) }, uAnkle: { value: H(tL) }, uSh: { value: S(aL) }, uEl: { value: S(fL) }, uWr: { value: S(hL) },
+    cJer: { value: col(rd.jersey) }, cPan: { value: col(rd.pants || rd.jersey) }, cAcc: { value: col(rd.acc) }, cAc2: { value: col(rd.acc2 || rd.acc) }, cGlo: { value: col(rd.glove || rd.acc) }, cBoo: { value: col(rd.boot || '#e9e9e9') }, cHel: { value: col(rd.helmet || rd.acc) }, uJoint: { value: joint ? .82 : 1 } };
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uHip, uUp, uSide, uFwd; varying vec3 vG;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_SKINNING\n{ vec3 d = (bindMatrix * vec4(position, 1.0)).xyz - uHip; vG = vec3(dot(d, uUp), abs(dot(d, uSide)), dot(d, uFwd)); }\n#endif');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uL, uNeck, uKnee, uAnkle, uSh, uEl, uWr, uJoint; uniform vec3 cJer, cPan, cAcc, cAc2, cGlo, cBoo, cHel; varying vec3 vG;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { float h = vG.x, sd = vG.y, fw = vG.z, L = uL, bootTop = uKnee - .035 * L; vec3 c; float rg = .82;
+        if (sd > uWr - .045 * L && h > -.1 * L) { c = cGlo; if (sd < uWr - .01 * L) c = cAcc; else if (fw > .01 * L && fract(sd / (.03 * L)) < .3) c = mix(cGlo, vec3(1.0), .55); rg = .65; }
+        else if (sd > uSh * 1.08 && h > -.05 * L) { c = cJer; float e = abs(sd - uEl) / L; if (e < .02) c = cAcc; else if (e < .04) c = cAc2; if (sd > uWr - .1 * L) c = cAcc; }
+        else if (h > uNeck - .015 * L) { c = h > uNeck + .06 * L ? cHel : vec3(.07); rg = h > uNeck + .06 * L ? .35 : .8; }
+        else if (h > .03 * L) { c = cJer; if (h > uNeck - .06 * L) c = cAcc; else if (sd > uSh * .78) c = cAcc; else if (abs(h - .27 * L) < .018 * L) c = cAc2; else if (abs(h - .23 * L) < .012 * L) c = cAcc; else if (h < .07 * L) c = cAcc; }
+        else if (h > bootTop) { c = cPan; if (h > -.03 * L) c = cAcc; else if (abs(h - uKnee) < .055 * L) { c = mix(cPan, vec3(.06), .75); rg = .55; } else if (abs(h - uKnee * .55) < .016 * L) c = cAc2; else if (fw < -.02 * L && h < -.08 * L && h > uKnee * .8) c = mix(cPan, cAcc, .6); }
+        else { c = cBoo; rg = .45; float t = (h - uAnkle) / (bootTop - uAnkle); if (t > .05 && t < 1.0 && fract(t * 3.0 + .15) < .2) { c = cAcc; rg = .5; } if (h < uAnkle - .045 * L) { c = vec3(.08); rg = .7; } else if (h > bootTop - .02 * L) c = vec3(.1); }
+        diffuseColor.rgb = c * uJoint; gearRough = rg; }`)
+      .replace('void main() {', 'float gearRough = .8;\nvoid main() {').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gearRough;');
+  };
+  m.customProgramCacheKey = () => 'gear';
+  return m;
+}
 function attachXbot(V, bot) {
   attachBike(V, bot);
   if (!XB.gltf || V.xb || !xbWanted(bot) || !THREE.SkeletonUtils) return;
@@ -814,7 +843,7 @@ function attachXbot(V, bot) {
   const B = { sp0: bone('Spine'), sp1: bone('Spine1'), sp2: bone('Spine2'), clL: bone('LeftShoulder'), clR: bone('RightShoulder'), midL: bone('LeftHandMiddle1'), midR: bone('RightHandMiddle1'), hips: bone('Hips'), neck: bone('Neck'), head: bone('Head'), top: bone('HeadTop_End'), armL: bone('LeftArm'), foreL: bone('LeftForeArm'), handL: bone('LeftHand'), armR: bone('RightArm'), foreR: bone('RightForeArm'), handR: bone('RightHand'), upL: bone('LeftUpLeg'), legL: bone('LeftLeg'), footL: bone('LeftFoot'), upR: bone('RightUpLeg'), legR: bone('RightLeg'), footR: bone('RightFoot'), toeL: bone('LeftToeBase'), toeR: bone('RightToeBase') };
   if (Object.values(B).some(b => !b)) return;
   const mJ = new THREE.MeshStandardMaterial({ color: CL(rd.jersey), normalMap: TX.fabric().nrm, normalScale: new THREE.Vector2(.6, .6), roughness: .8, skinning: true }), mA = new THREE.MeshStandardMaterial({ color: CL(rd.acc || '#222'), normalMap: TX.fabric().nrm, roughness: .7, skinning: true });
-  model.traverse(o => { if (o.isSkinnedMesh || o.isMesh) { o.material = /joint/i.test(o.material && o.material.name || o.name) ? mA : mJ; o.castShadow = true; o.frustumCulled = false; } });
+  model.traverse(o => { if (o.isSkinnedMesh || o.isMesh) { const jt = /joint/i.test(o.material && o.material.name || o.name); o.material = (o.isSkinnedMesh && gearMat(o, rd, jt, B)) || (jt ? mA : mJ); o.castShadow = true; o.frustumCulled = false; } });
   model.rotation.y = Math.PI / 2; V.riderRoot.add(model); model.updateMatrixWorld(true);
   const w = new V3(), a = B.top.getWorldPosition(new V3()), f = B.toeL.getWorldPosition(new V3()), hgt = a.distanceTo(f) / V.vis.scale.x; model.scale.setScalar(model.scale.x * 1.74 / Math.max(.2, hgt)); model.updateMatrixWorld(true);
   const off = V.riderRoot.worldToLocal(B.hips.getWorldPosition(w)).sub(V.riderRoot.worldToLocal(model.getWorldPosition(new V3())));
