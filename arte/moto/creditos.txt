@@ -1,0 +1,5 @@
+# Créditos dos modelos 3D. Um crédito por linha; linhas que começam com # não aparecem no jogo.
+# Para completar: apague o # do começo da linha e troque o que está entre [ ] pelo nome do criador e pela licença.
+Capacete: "Motocross Helmet" por Sharpsterman (Sketchfab), licença CC BY 4.0 (creativecommons.org/licenses/by/4.0). Modificado: texturas reduzidas e encaixado na cabeça do piloto.
+# Moto: "KTM 450 EXC" por [NOME DO CRIADOR] (Sketchfab), licença [LICENÇA]. Modificado: peças separadas, guidão endireitado e cores trocadas.
+# Quadriciclo: "Pathcross" por [NOME DO CRIADOR] (Sketchfab), licença [LICENÇA]. Modificado: endireitado, posto em escala, simplificado e com as rodas separadas.
