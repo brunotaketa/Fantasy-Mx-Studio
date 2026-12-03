@@ -657,7 +657,7 @@ function buildVehicle(sp, rider, ghost) {
     V.swing = [-1, 1].map(sd => { const m = new THREE.Mesh(new THREE.BoxGeometry(.06, 1, .05), mMet); m.castShadow = true; m.userData.z = sd * .1; vis.add(m); return m; });
     const shock = limbMesh(.035, .035, M('#e9a750', .5, .3)); seg(shock, new V3(-.18, .25, 0), new V3(-.36, -.1, 0)); vis.add(shock);
     if (sp.ev) { /* bateria grande no lugar do motor + motor elétrico redondo perto da balança */
-      const mBat = M('#1c1e22', .55, .35); vis.add(box(.52, .44, .24, mBat, .06, .02, 0)); [-1, 1].forEach(sd => { const led = box(.44, .025, .005, M('#2ee6ff', .3, 0), .06, .06, sd * .123); led.material.emissive = CL('#19c6e0'); led.material.emissiveIntensity = .9; vis.add(led); });
+      const mBat = M('#1c1e22', .55, .35), bat = box(.52, .44, .24, mBat, .06, .02, 0); bat.userData.keep = 1; vis.add(bat); [-1, 1].forEach(sd => { const led = box(.44, .025, .005, M('#2ee6ff', .3, 0), .06, .06, sd * .123); led.material.emissive = CL('#19c6e0'); led.material.emissiveIntensity = .9; led.userData.keep = 1; vis.add(led); });
       const mot = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .2, 20), M('#6e737b', .35, .8)); mot.rotation.x = Math.PI / 2; mot.position.set(-.08, -.24, 0); mot.castShadow = true; vis.add(mot);
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .21, 14), M(br.col, .4, .4)); cap.rotation.x = Math.PI / 2; cap.position.copy(mot.position); vis.add(cap); }
     else vis.add(box(.42, .36, .26, M('#3a3d44', .6, .3), .05, -.14, 0), box(.2, .22, .22, M('#4b4f58', .5, .4), .14, .09, 0));
@@ -694,6 +694,7 @@ function buildVehicle(sp, rider, ghost) {
     const nm = new THREE.Mesh(new THREE.PlaneGeometry(.22, .14), new THREE.MeshStandardMaterial({ map: numT })); nm.position.set(.72, .12, 0); nm.rotation.y = Math.PI / 2; nm.rotation.x = .3; vis.add(nm);
     V.grips = [new V3(.32, .46, -.38), new V3(.32, .46, .38)]; V.pegs = [new V3(.0, -.2, -.3), new V3(.0, -.2, .3)];
   }
+  V.bikeParts = vis.children.slice();
   /* piloto */
   const rr = new THREE.Group(); vis.add(rr); V.riderRoot = rr;
   const acc = rider.acc || '#1d2433', acc2 = rider.acc2 || rider.helmet, gc = rider.glove || '#202124', bc = rider.boot || '#ececec';
@@ -734,9 +735,9 @@ function buildVehicle(sp, rider, ghost) {
   [-1, 1].forEach(sd => head.add(box(.018, .02, .018, mGrey, .06, .19, sd * .13)));
   for (let k = 0; k < 3; k++) head.add(box(.03, .008, .02, mDark, .04 + k * .04, .2 - k * .012, 0));
   head.add(box(.05, .09, .22, M('#0b0c0e', .9), .13, .03, 0));
-  const frame = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .085, 24, 1, true, Math.PI / 2 - .56, 1.12), new THREE.MeshStandardMaterial({ color: CL('#1b1c20'), roughness: .5, side: THREE.DoubleSide })); frame.position.set(-.03, .03, 0); head.add(frame);
-  const lens = new THREE.Mesh(new THREE.CylinderGeometry(.205, .205, .065, 24, 1, true, Math.PI / 2 - .5, 1), new THREE.MeshPhysicalMaterial({ color: CL('#f0b545'), metalness: .35, roughness: .12, clearcoat: 1, clearcoatRoughness: .05, emissive: CL('#6a3d08'), side: THREE.DoubleSide })); lens.position.set(-.015, .03, 0); head.add(lens);
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(.17, .012, 6, 32), M(acc2, .75)); strap.rotation.x = Math.PI / 2; strap.scale.set(1.13, .96, 1); strap.position.set(-.025, .03, 0); head.add(strap);
+  const frame = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .085, 24, 1, true, Math.PI / 2 - .56, 1.12), new THREE.MeshStandardMaterial({ color: CL('#1b1c20'), roughness: .5, side: THREE.DoubleSide })); frame.position.set(-.03, .03, 0); frame.userData.keep = 1; head.add(frame);
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(.205, .205, .065, 24, 1, true, Math.PI / 2 - .5, 1), new THREE.MeshPhysicalMaterial({ color: CL('#f0b545'), metalness: .35, roughness: .12, clearcoat: 1, clearcoatRoughness: .05, emissive: CL('#6a3d08'), side: THREE.DoubleSide })); lens.position.set(-.015, .03, 0); lens.userData.keep = 1; head.add(lens);
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(.17, .012, 6, 32), M(acc2, .75)); strap.rotation.x = Math.PI / 2; strap.scale.set(1.13, .96, 1); strap.position.set(-.025, .03, 0); strap.userData.keep = 1; head.add(strap);
   const roll = new THREE.Mesh(new THREE.TorusGeometry(.12, .035, 8, 20), mDark); roll.rotation.x = Math.PI / 2; roll.position.set(-.03, -.12, 0); head.add(roll);
   head.add(box(.055, .04, .045, M('#141414', .4, .3), -.04, .205, 0));
   rr.add(head); V.headM = head;
@@ -756,7 +757,7 @@ const TP = {
 function poseRider(V, lean, crouch, tk, tkb) {
   const atv = V.sp.atv, base = atv ? { hip: new V3(-.26, .2 - crouch * .3, 0), ta: .35 } : { hip: new V3(-.32 + .17 * lean, .5 - crouch, 0), ta: .7 + .3 * lean };
   const t = tk && TP[tk] ? TP[tk] : null, k = t ? tkb : 0, L3 = (a, arr) => arr ? a.clone().lerp(new V3(...arr), k) : a.clone();
-  const D = V.dyn || { x: 0, y: 0, z: 0 }, hip = L3(base.hip, t && t.hip).add(new V3(D.x, -Math.abs(D.y), D.z + (V.latW || 0) * .13)), ta = lerp(base.ta, t && t.ta != null ? t.ta : base.ta, k) + D.x * 2.2;
+  const D = V.dyn || { x: 0, y: 0, z: 0 }, hip = L3(base.hip, t && t.hip).add(new V3(D.x, -Math.abs(D.y), D.z + (V.latW || 0) * .13)).add(V.hipOff || new V3()), ta = lerp(base.ta, t && t.ta != null ? t.ta : base.ta, k) + D.x * 2.2;
   const fl = L3(V.pegs[0], t && t.fl), fr = L3(V.pegs[1], t && t.fr), hl = L3(V.grips[0], t && t.hl), hr = L3(V.grips[1], t && t.hr);
   const dir = new V3(Math.sin(ta), Math.cos(ta), 0), sh = hip.clone().addScaledVector(dir, .52), hd = sh.clone().addScaledVector(dir, .1).add(new V3(.05, .14, 0));
   const kp = new V3(...(t && t.kp && k > .5 ? t.kp : [1, .2, 0])), L = V.limbs;
@@ -792,6 +793,7 @@ function loadXbot() {
 }
 const xbWanted = bot => save.q !== 'low' && (!bot || ['high', '4k', '8k'].includes(save.q));
 function attachXbot(V, bot) {
+  attachBike(V, bot);
   if (!XB.gltf || V.xb || !xbWanted(bot) || !THREE.SkeletonUtils) return;
   const rd = V.rider, model = THREE.SkeletonUtils.clone(XB.gltf.scene), bone = n => model.getObjectByName('mixamorig' + n) || model.getObjectByName('mixamorig:' + n);
   const B = { sp0: bone('Spine'), sp1: bone('Spine1'), sp2: bone('Spine2'), clL: bone('LeftShoulder'), clR: bone('RightShoulder'), midL: bone('LeftHandMiddle1'), midR: bone('RightHandMiddle1'), hips: bone('Hips'), neck: bone('Neck'), head: bone('Head'), top: bone('HeadTop_End'), armL: bone('LeftArm'), foreL: bone('LeftForeArm'), handL: bone('LeftHand'), armR: bone('RightArm'), foreR: bone('RightForeArm'), handR: bone('RightHand'), upL: bone('LeftUpLeg'), legL: bone('LeftLeg'), footL: bone('LeftFoot'), upR: bone('RightUpLeg'), legR: bone('RightLeg'), footR: bone('RightFoot'), toeL: bone('LeftToeBase'), toeR: bone('RightToeBase') };
@@ -805,6 +807,62 @@ function attachXbot(V, bot) {
   const fingers = { L: [], R: [] }; ['L', 'R'].forEach(sd => { const pre = sd === 'L' ? 'LeftHand' : 'RightHand'; ['Index', 'Middle', 'Ring', 'Pinky'].forEach(f => [1, 2, 3].forEach(j => { const b = bone(pre + f + j); if (b) fingers[sd].push([b, j]); })); [1, 2].forEach(j => { const b = bone(pre + 'Thumb' + j); if (b) fingers[sd].push([b, 9]); }); });
   V.xb = { model, B, off, bind, fingers, t: { L: {}, R: {} }, mixer: new THREE.AnimationMixer(model), mode: null, noAnim: !!XB.gltf.parser };
   Object.values(V.limbs).forEach(m => m.visible = false); Object.values(V.joints).forEach(m => m.visible = false); [V.hips, V.neck, V.chest, V.backNum].forEach(m => m.visible = false);
+}
+/* ================= Moto 3D de verdade (pasta arte/moto, .glb já separado em corpo, garfo, rodas e balança) ================= */
+/* moto.glb (corpo, garfo, rodas e balança), quadriciclo.glb (corpo + 4 rodas) e capacete.glb */
+const BK = { gltf: null, quad: null, helmet: null, loading: null };
+function loadBikeModel() {
+  if (BK.loading) return BK.loading;
+  BK.loading = (async () => {
+    const art = await artFor('moto'); if (!art) return null;
+    if (!THREE.GLTFLoader) await loadJs('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js');
+    const get = async (re, names) => { const f = art.find(x => re.test(x.name)); if (!f) return null; try { const gl = await new Promise((res, rej) => new THREE.GLTFLoader().load(f.url, res, undefined, rej)); return names.every(n => gl.scene.getObjectByName(n)) ? gl : null; } catch { return null; } };
+    [BK.gltf, BK.quad, BK.helmet] = await Promise.all([get(/^moto.*\.glb$/i, ['body', 'fork', 'wheelF', 'wheelR', 'swing']), get(/^quad.*\.glb$/i, ['body', 'wFL', 'wFR', 'wRL', 'wRR']), get(/^capacete.*\.glb$/i, [])]);
+    return BK.gltf || BK.quad || BK.helmet;
+  })().catch(() => null);
+  return BK.loading;
+}
+const bkWanted = (sp, bot) => sp.cat !== 'bigtrail' && save.q !== 'low' && (!bot || ['high', '4k', '8k'].includes(save.q));
+function attachHelmet(V) {
+  if (!BK.helmet || V.hm || !V.headM) return; const h = BK.helmet.scene.clone(true), bb = new THREE.Box3().setFromObject(h), sz = bb.getSize(new V3()), c = bb.getCenter(new V3());
+  h.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); o.material.metalness = Math.min(o.material.metalness, .3); } });
+  const g = new THREE.Group(); h.position.sub(c); g.add(h); g.scale.setScalar(.37 / Math.max(sz.x, .01)); g.rotation.y = Math.PI / 2; g.position.set(-.01, .03, 0);
+  V.headM.children.forEach(o => { if (!o.userData.keep) o.visible = false; }); V.headM.add(g); V.hm = true;
+}
+function attachQuad(V, bot) {
+  if (!BK.quad || V.bk || !V.bikeParts) return; const src = BK.quad.scene, part = n => { const g = src.getObjectByName(n).clone(true); g.traverse(o => { if (o.isMesh) { o.castShadow = true; } }); return g; };
+  V.bikeParts.forEach(o => { if (!o.userData.keep) o.visible = false; });
+  const body = part('body'), front = new THREE.Group(), rear = new THREE.Group(); body.position.set(0, 0, 0); V.vis.add(body, front, rear);
+  const ws = { FL: part('wFL'), FR: part('wFR'), RL: part('wRL'), RR: part('wRR') }; Object.values(ws).forEach(w => { w.position.x = 0; w.position.y = 0; w.scale.setScalar(.95); });
+  front.add(ws.FL, ws.FR); rear.add(ws.RL, ws.RR);
+  V.wheels = [rear, front]; V.atvWheels = [ws.RL, ws.RR, ws.FL, ws.FR]; V.restF = new V3(.598, -.33, 0); V.restR = new V3(-.598, -.33, 0);
+  V.grips = [new V3(.34, .56, -.34), new V3(.34, .56, .34)]; V.pegs = [new V3(-.04, -.33, -.3), new V3(-.04, -.33, .3)]; V.hipOff = new V3(0, -.09, 0); V.bk = true;
+}
+function attachBike(V, bot) {
+  const sp = V.sp; if (!bot) attachHelmet(V); if (!bkWanted(sp, bot)) return; if (sp.atv) return attachQuad(V, bot); if (!BK.gltf || V.bk || !V.bikeParts) return;
+  const br = BRANDS.find(b => b.id === sp.brand.id) || sp.brand, src = BK.gltf.scene, mats = {};
+  const frame = br.id === 'ferox' ? br.col : br.id === 'rubra' || br.id === 'brava' ? '#c9ccd1' : '#2a2c30';
+  const matFor = m => { const n = m.name || ''; if (mats[n]) return mats[n]; let x;
+    if (/Orange Plastics/.test(n)) x = new THREE.MeshPhysicalMaterial({ color: CL(br.col), roughness: .3, clearcoat: .8, clearcoatRoughness: .15 });
+    else if (/Orange Metal/.test(n)) x = new THREE.MeshStandardMaterial({ color: CL(frame), roughness: .35, metalness: .5 });
+    else if (/Fuel Tank/.test(n)) x = new THREE.MeshStandardMaterial({ color: CL(br.col === '#f4f4f4' ? '#e8e8e8' : '#f1ede6'), roughness: .25 });
+    else if (/Dark Plastics/.test(n) && br.id !== 'ferox') x = new THREE.MeshStandardMaterial({ color: CL(br.sec === '#f2f2f2' || br.sec === '#f4f4f4' ? '#e9eaec' : '#1d1e21'), roughness: .55 });
+    else { x = m.clone(); if (x.metalness > .5 && !HDR.env) x.metalness = .55; }
+    return (mats[n] = x); };
+  const part = n => { const g = src.getObjectByName(n).clone(true); g.traverse(o => { if (o.isMesh) { o.material = matFor(o.material); o.castShadow = true; o.receiveShadow = false; if (sp.ev && /Exhaust|Radiator/.test(o.material.name || o.name)) o.visible = false; } }); return g; };
+  V.bikeParts.forEach(o => { if (!o.userData.keep) o.visible = false; });
+  const body = part('body'), fork = part('fork'), wf = part('wheelF'), wr = part('wheelR'), sw = part('swing');
+  body.position.set(0, 0, 0); fork.position.set(0, 0, 0); wf.position.set(0, 0, 0); wf.scale.setScalar(1.065); wr.scale.setScalar(1.09);
+  const fl = new THREE.Group(); fl.add(fork, wf); V.vis.add(body, fl, wr, sw);
+  /* números e marca */
+  const rd = V.rider, plateBg = br.col === '#f4f4f4' ? br.sec : '#f2f2f2', numT = numberTex(rd.num, plateBg, br.col === '#f4f4f4' ? '#ffffff' : '#111111');
+  const fp = new THREE.Group(), fn = new THREE.Mesh(new THREE.PlaneGeometry(.16, .14), new THREE.MeshStandardMaterial({ map: numT, roughness: .5 })); fn.rotation.y = Math.PI / 2; fp.add(fn); fp.position.set(.535, .45, 0); fp.rotation.z = .42; body.add(fp);
+  [-1, 1].forEach(sd => { const sn = new THREE.Mesh(new THREE.PlaneGeometry(.24, .15), new THREE.MeshStandardMaterial({ map: numT, roughness: .5 })); sn.position.set(-.42, .19, sd * .172); if (sd < 0) sn.rotation.y = Math.PI; body.add(sn);
+    const decal = textTex(br.name.toUpperCase(), br.col === '#f4f4f4' ? br.sec : '#111111', '#ffffff', 256, 64), dm = new THREE.Mesh(new THREE.PlaneGeometry(.26, .065), new THREE.MeshStandardMaterial({ map: decal, roughness: .4 })); dm.position.set(.14, .2, sd * .226); dm.rotation.z = -.3; if (sd < 0) dm.rotation.y = Math.PI; body.add(dm); });
+  V.wheels = [wr, wf]; V.forkLow = fl; V.forkDir = new V3(.453, -.89, 0).normalize(); V.restF = new V3(.75, -.29, 0); V.restR = new V3(-.74, -.29, 0);
+  V.pivot = new V3(-.14, -.22, 0); V.swing = []; V.swingG = sw; V.swingA0 = Math.atan2(V.restR.y - V.pivot.y, V.restR.x - V.pivot.x);
+  V.grips = [new V3(.24, .63, -.34), new V3(.24, .63, .34)]; V.pegs = [new V3(-.155, -.22, -.19), new V3(-.155, -.22, .19)];
+  V.bk = true;
 }
 /* ================= Animações do Mixamo (pasta arte/animações) ================= */
 const XA = { clips: {}, loading: null };
@@ -867,7 +925,7 @@ function setSusp(V, ext0, ext1, spin0, spin1) {
   if (!sp.atv) {
     const ra = V.restR.clone().add(new V3(0, -er, 0)); V.wheels[0].position.copy(ra); V.wheels[0].rotation.z = spin0;
     V.forkLow.position.copy(V.restF.clone().addScaledVector(V.forkDir, ef / Math.abs(V.forkDir.y))); V.wheels[1].rotation.z = spin1;
-    V.swing.forEach(m => seg(m, V.pivot.clone().setZ(m.userData.z), ra.clone().setZ(m.userData.z)));
+    V.swing.forEach(m => seg(m, V.pivot.clone().setZ(m.userData.z), ra.clone().setZ(m.userData.z))); if (V.swingG) V.swingG.rotation.z = Math.atan2(ra.y - V.pivot.y, ra.x - V.pivot.x) - V.swingA0;
   } else { V.wheels[0].position.copy(V.restR).add(new V3(0, -er, 0)); V.wheels[1].position.copy(V.restF).add(new V3(0, -ef, 0)); V.atvWheels.forEach((w, i) => w.rotation.z = i < 2 ? spin0 : spin1); }
 }
 
@@ -1211,7 +1269,7 @@ function renderRiders() { fillBodies(); const box2 = $('#rlist'); box2.innerHTML
 function renderTracks() { const box2 = $('#tlist'); box2.innerHTML = ''; TRACKS.forEach(t => { const c = document.createElement('button'); c.type = 'button'; c.className = 'card' + (t.id === save.track ? ' on' : ''); c.style.setProperty('--bc', t.dirt); const b = document.createElement('b'); b.textContent = t.name; const s1 = document.createElement('small'); s1.textContent = t.surf + '. ' + t.desc; const s2 = document.createElement('small'); const bests = Object.keys(save.best).filter(k => k.startsWith(t.id + '|')).map(k => save.best[k]); s2.textContent = 'Melhor volta: ' + (bests.length ? fmt(Math.min(...bests)) : '—') + ' · Freestyle: ' + (save.bestFree[t.id] || 0).toLocaleString('pt-BR') + ' pts'; c.append(b, s1, s2); c.onclick = () => { if (save.track !== t.id) { save.track = t.id; store(); buildWorld(); previewVehicle(); } renderTracks(); }; box2.appendChild(c); }); }
 function previewVehicle() { SP = curSpec(); RD = curRider(); if (PV) scene.remove(PV.root); PV = buildVehicle(SP, RD); scene.add(PV.root); attachXbot(PV); bots.forEach(b => scene.remove(b.V.root)); bots = []; placePlayer(6, 0); applyPose(0); }
 $('#oQ').value = save.q; $('#oCam').value = save.cam; $('#oLaps').value = save.laps; $('#oBots').value = save.bots; $('#oSnd').value = save.snd; $('#oMan').value = save.manual || 0; $('#oClu').value = save.clutch || 0; $('#oClu').onchange = e => { save.clutch = +e.target.value; store(); }; $('#oPost').value = save.post ?? 1; $('#oPost').onchange = e => { save.post = +e.target.value; store(); }; $('#oMan').onchange = e => { save.manual = +e.target.value; store(); };
-$('#oQ').onchange = e => { save.q = e.target.value; store(); resize(); buildWorld(); previewVehicle(); if (save.q !== 'low') loadXbot().then(g => { if (g && PV && state === 'menu') attachXbot(PV); }); };
+$('#oQ').onchange = e => { save.q = e.target.value; store(); resize(); buildWorld(); previewVehicle(); if (save.q !== 'low') { loadXbot().then(g => { if (g && PV && state === 'menu') attachXbot(PV); }); loadBikeModel().then(g => { if (g && PV && state === 'menu') attachBike(PV); }); } };
 $('#oCam').onchange = e => { save.cam = +e.target.value; store(); }; $('#oLaps').onchange = e => { save.laps = +e.target.value; store(); }; $('#oBots').onchange = e => { save.bots = +e.target.value; store(); }; $('#oSnd').onchange = e => { save.snd = +e.target.value; store(); SND.vol(); };
 let pausedFrom = null; function togglePause() { if (state === 'pause') { state = pausedFrom; $('#pause').hidden = true; last = performance.now(); } else if (['run', 'count', 'crash'].includes(state)) { pausedFrom = state; state = 'pause'; $('#pause').hidden = false; SND.update(1500, 0, 0, false); } }
 $('#pbtn').onclick = togglePause; $('#bResume').onclick = togglePause; $('#bRestart').onclick = () => startGame(mode); $('#bQuit').onclick = toMenu; $('#bAgain').onclick = () => startGame(WK && WK.phase === 'race' ? 'race' : mode === 'quali' ? 'weekend' : mode); $('#bMenu').onclick = toMenu;
@@ -1473,7 +1531,7 @@ function renderFrame(t) {
   renderer.setRenderTarget(null); renderer.render(POST.scene, POST.cam);
 }
 function boot() {
-  resize(); buildWorld(); previewVehicle(); showUI('main'); netInit(); if (save.q !== 'low') { loadXbot().then(g => { if (g && PV && !rag) { attachXbot(PV); bots.forEach(b => attachXbot(b.V, true)); } }); loadAnims(); } $('#loading').hidden = true; requestAnimationFrame(t => { last = t; frame(t); });
+  resize(); buildWorld(); previewVehicle(); showUI('main'); netInit(); if (save.q !== 'low') { loadXbot().then(g => { if (g && PV && !rag) { attachXbot(PV); bots.forEach(b => attachXbot(b.V, true)); } }); loadAnims(); loadBikeModel().then(g => { if (g && PV) { attachBike(PV); bots.forEach(b => attachBike(b.V, true)); } }); } $('#loading').hidden = true; requestAnimationFrame(t => { last = t; frame(t); });
 }
 if (window.THREE) setTimeout(boot, 30); else $('#loading').textContent = 'Não foi possível carregar o motor 3D. Verifique a internet e recarregue.';
 }
