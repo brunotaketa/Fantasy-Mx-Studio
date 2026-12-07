@@ -121,6 +121,8 @@ tr.me td { color: var(--acc); font-weight: 800; }
 .fr .acts { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; }
 .fr .acts button { padding: 5px 10px; font-size: 15px; }
 .ok { color: #7fd36a; } .bad { color: #ff8a7a; }
+#pitb { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: 42%; padding: 8px 14px; background: #111; border: 3px solid #ffd200; border-radius: 6px; color: #ffd200; font: 400 26px/1.15 "Racing Sans One", sans-serif; pointer-events: none; transform: rotate(-3deg); box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+#pitb small { display: block; font: 800 15px/1.2 "Barlow Condensed", sans-serif; color: #fff; }
 #tut { position: fixed; top: calc(52px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(460px, 92vw); padding: 10px 14px; border-radius: 12px; background: rgba(14,15,19,.82); border: 1px solid var(--acc); text-align: center; pointer-events: none; }
 #tut b { display: block; font-size: 20px; color: var(--acc); } #tut small { display: block; font-size: 15px; color: #fff; }
 #photoBar { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; padding: 0 12px; }
@@ -146,6 +148,7 @@ tr.me td { color: var(--acc); font-weight: 800; }
 <canvas id="gl" aria-label="Pista de motocross em 3D"></canvas>
 <div id="loading">Preparando a pista…</div>
 <div id="tut" hidden></div>
+<div id="pitb" hidden></div>
 <div id="photoBar" hidden><span>Arraste para girar a câmera</span><button type="button" id="phZin">+</button><button type="button" id="phZout">−</button><button type="button" id="phF">Filtro: normal</button><button type="button" class="go" id="phSave">Salvar foto</button><button type="button" id="phExit">Sair</button></div>
 
 <div id="hud" hidden>
@@ -241,9 +244,11 @@ tr.me td { color: var(--acc); font-weight: 800; }
   <div class="opt"><label for="oLaps">Voltas na corrida</label><select id="oLaps"><option>1</option><option selected>3</option><option>5</option></select></div>
   <div class="opt"><label for="oBots">Rivais</label><select id="oBots"><option>0</option><option>3</option><option selected>5</option><option>7</option><option>11</option></select></div>
   <div class="opt"><label for="oGh">Fantasma (sua melhor volta)</label><select id="oGh"><option value="0">Desligado</option><option value="1">Só no treino</option><option value="2">Sempre</option></select></div>
-  <div class="opt"><label for="oWx">Clima</label><select id="oWx"><option value="0">Seco</option><option value="1">Pista molhada</option><option value="2">Chuva</option></select></div>
+  <div class="opt"><label for="oWx">Clima</label><select id="oWx"><option value="0">Seco</option><option value="1">Pista molhada</option><option value="2">Chuva</option><option value="3">Variável (pode começar a chover)</option></select></div>
   <div class="opt"><label for="oWear">Desgaste da pista</label><select id="oWear"><option value="0">Desligado</option><option value="1">Normal</option><option value="2">Rápido</option><option value="3">Já começa gasta</option></select></div>
   <div class="opt"><label for="oTod">Hora do dia</label><select id="oTod"><option value="0">Dia</option><option value="1">Entardecer</option><option value="2">Noite (farol na moto)</option></select></div>
+  <div class="opt"><label for="oTags">Nome dos rivais</label><select id="oTags"><option value="1">Mostrar</option><option value="0">Esconder</option></select></div>
+  <div class="opt"><label for="oVib">Vibração</label><select id="oVib"><option value="1">Ligada</option><option value="0">Desligada</option></select></div>
   <div class="opt"><label for="oMus">Música no menu</label><select id="oMus"><option value="1">Ligada</option><option value="0">Desligada</option></select></div>
   <div class="opt"><label for="oAnn">Locutor</label><select id="oAnn"><option value="1">Ligado</option><option value="0">Desligado</option></select></div>
   <div class="opt"><label for="oSnd">Som</label><select id="oSnd"><option value="1">Ligado</option><option value="0">Desligado</option></select></div>
@@ -800,7 +805,7 @@ function buildStadium(Q) {
 /* ================= Clima: seco, molhado ou chuva (na neve vira nevasca) ================= */
 const WET = { on: false, rain: false, fx: null };
 function weatherApply() {
-  const wx = +(save.wx || 0); WET.rain = wx === 2; WET.on = wx >= 1 && !TD.snow && !TD.stadium; if (TD.stadium) WET.rain = false; wearSet();
+  const wx0 = +(save.wx || 0), wx = WET.force ? 2 : wx0 === 3 ? 0 : wx0; WET.rain = wx === 2; WET.on = wx >= 1 && !TD.snow && !TD.stadium; if (TD.stadium) WET.rain = false; wearSet();
   const r = world && world.userData.ribbon, t = world && world.userData.terr;
   if (r) { r.material.color.setScalar(WET.on ? .62 : 1); r.material.roughness = WET.on ? .5 : .92; }
   if (t) t.material.color.setScalar(WET.rain && !TD.snow ? .8 : 1);
@@ -1339,7 +1344,7 @@ function landed() {
   if (Math.abs(pl.whip) > .55) return crash('Não desentortou o whip!');
   if (tb > .35) return crash('Ainda estava na manobra!');
   if (vin > sp.landV * (RD.land || 1)) return crash('Queda muito forte!');
-  if (vin > 4) { shake = Math.min(.5, vin * .03); SND.thud(vin); dust(pl.pos, 10 + vin * 2, 4, null, true); }
+  if (vin > 4) { vib(15 + vin * 4); shake = Math.min(.5, vin * .03); SND.thud(vin); dust(pl.pos, 10 + vin * 2, 4, null, true); }
   st2('jumps'); if (TUT.on && pl.airLast > .5) TUT.ev.land = 1; if (trick.list.length || trick.whipMax > .7) TUT.ev.trick = 1;
   bankTricks(Math.abs(rel) < .25); if (CHL.id === 'air' && pl.airLast > CHL.v) { CHL.v = pl.airLast; popTrick(pl.airLast.toFixed(2) + ' s no ar', 'Recorde do desafio'); }
 }
@@ -1375,6 +1380,7 @@ function makeBots(n, roster) {
   const models = ALL.filter(s => cat.includes(s.cat) && s.name !== SP.name);
   for (let i = 0; i < n; i++) {
     const R0 = roster && roster[i], sp = R0 ? R0.sp : models[(i * 3 + 1) % models.length], rd = R0 ? R0.rd : pool[i % pool.length], V = buildVehicle(sp, rd); scene.add(V.root); attachXbot(V, true);
+    if (+(save.tags ?? 1)) { const tag = nameTag(rd); tag.position.set(0, 2.15, 0); V.root.add(tag); V.tag = tag; }
     bots.push({ V, sp, rd, s: 0, d: 0, dT: 0, v: 0, y: 0, vy: 0, air: 0, lap: 0, fin: null, skill: R0 ? R0.skill : .8 + (i % 4) * .045 + Math.random() * .04, pers: (PERS[rd.id] || ['equilibrado'])[0], whip: 0, wt: 0, sp0: 0, susp: 0, spin: 0 });
   }
 }
@@ -1409,7 +1415,7 @@ function botTick(b, dt) {
   setSusp(V, b.sp.tr - b.sp.c0r - b.susp, b.sp.travel - b.sp.c0 - b.susp, b.spin, b.spin);
   { const r = V.root.rotation.x, ar = Math.abs(r); V.legOut = lerp(V.legOut || 0, b.air < .05 && b.v > 3 && b.v < 24 && ar > .25 && !b.crT ? Math.sign(r) * clamp((ar - .25) * 3, 0, 1) : 0, Math.min(1, dt * 6)); V.footDown = lerp(V.footDown || 0, b.v < 1.2 && !b.crT ? 1 : 0, Math.min(1, dt * 5)); }
   if (b.crT > 0) { b.fa = lerp(b.fa || 0, (b.fs || 1) * 1.32, Math.min(1, dt * 2.2)); V.root.rotation.x = b.fa; V.root.position.y -= (b.sp.r - b.sp.axY) * (1 - Math.cos(b.fa)) * .95; } else if (b.fa) { b.fa = lerp(b.fa, 0, Math.min(1, dt * 6)); V.root.rotation.x += b.fa; if (Math.abs(b.fa) < .01) b.fa = 0; }
-  V.vis.rotation.x -= (V.footDown || 0) * .13;
+  V.vis.rotation.x -= (V.footDown || 0) * .13; if (V.tag) { const dd = V.root.position.distanceToSquared(camera.position); V.tag.visible = dd < 1600 && dd > 4 && state !== 'menu' && !POD.on; }
   poseRider(V, b.style === 'scrub' && b.air > .05 ? .5 : 0, .04 + b.susp * .5, b.crT > 0 ? 'fall' : b.tkb > 0 ? b.tk : null, b.crT > 0 ? 1 : b.tkb || 0);
 }
 
@@ -1436,7 +1442,7 @@ function contactTick(dt) { bumpT -= dt; if (state !== 'run') return;
     if (b.crT) { if (al > 0 && rel > 4) return crash('Atropelou o piloto caído!'); continue; }
     pl.pos.addScaledVector(right, -sg * pen * .5); b.d += sg * pen * .5; b.off = (b.off || 0) + sg * .4; pl.vel.addScaledVector(right, -sg * Math.min(2.5, 1 + Math.abs(rel) * .2) * (b.pers === 'agressivo' ? 1.6 : 1)); pl.roll -= sg * .08;
     if (al > .6 && rel > 0) pl.vel.addScaledVector(flatF, -rel * .5); else if (al < -.6 && rel > 0) b.v = Math.max(0, b.v - rel * .5);
-    if (bumpT <= 0) { bumpT = 1.2; SND.thud(4); shake = .12; if (b.pers === 'agressivo') { popTrick(b.rd.name, 'forçou a passagem!'); ANN.say(b.rd.name + ' chega forte!'); } else if (Math.random() < .5) popTrick('Encostou!', b.rd.name); if (b.skill < .82 && rel > 3 && Math.random() < .25) botCrash(b); } } }
+    if (bumpT <= 0) { bumpT = 1.2; SND.thud(4); vib(45); shake = .12; if (b.pers === 'agressivo') { popTrick(b.rd.name, 'forçou a passagem!'); ANN.say(b.rd.name + ' chega forte!'); } else if (Math.random() < .5) popTrick('Encostou!', b.rd.name); if (b.skill < .82 && rel > 3 && Math.random() < .25) botCrash(b); } } }
 /* ================= Corrida: largada, voltas, quedas ================= */
 let secStart = 0, secIdx = 0; const secBest = {};
 let fallA = 0, fallS = 1, raceT = 0, countT = 0, lapStart = 0, laps = 3, lap = 0, half = false, bestLap = null, crashT = 0, freeT = 120, results = null, shake = 0, lastS = 0, rag = null;
@@ -1463,7 +1469,7 @@ function startGame(md) { podClear(); GH.friend = GH.fpend || null; GH.fpend = nu
   let mine = Math.floor(n / 2), laneOf = i => lanes[i < mine ? i : i + 1];
   if (WK && WK.phase === 'race') { mine = byCenter[WK.myPos - 1]; const others = byCenter.filter((x, k) => k !== WK.myPos - 1); laneOf = i => lanes[others[i]]; }
   bots.forEach((b, i) => { const ln = laneOf(i); b.s = 6; b.d = b.dT = ln; b.y = trackH(6, ln); b.v = 0; b.lap = 0; b.fin = null; b.pitch = 0; b.wt = 6 + Math.random() * 2; });
-  weatherApply(); rutReset(); recStart(); ghostStart(); if (+save.wear === 3) rutPreWear(); placePlayer(6, lanes[mine]); lap = 0; half = false; bestLap = save.best[TD.id + '|' + SP.cat] || null; raceT = 0; lapStart = 0; freePts = 0; freeT = 120; results = null; lastS = 6;
+  WET.force = false; WET.rainAt = +save.wx === 3 && !TD.stadium && !TD.snow ? 25 + Math.random() * 80 : 1e9; weatherApply(); rutReset(); recStart(); ghostStart(); if (+save.wear === 3) rutPreWear(); placePlayer(6, lanes[mine]); lap = 0; half = false; bestLap = save.best[TD.id + '|' + SP.cat] || null; raceT = 0; lapStart = 0; freePts = 0; freeT = 120; results = null; lastS = 6;
   state = 'count'; countT = 0; CNT.ph = -1; CNT.boards = md === 'race' || md === 'quali'; CNT.drop = CNT.boards ? 4.9 + Math.random() * 1.8 : 1.6; lastGear = -1; yellowClear(); fallA = 0; bots.forEach(b => { b.crT = 0; b.fa = 0; }); showUI('game'); $('#score').hidden = md !== 'free' && md !== 'open'; $('#hudL').hidden = md === 'free' || md === 'open'; secStart = 0; secIdx = 0; $('#sec').textContent = ''; pl.stalled = false; pl.frpm = 0; pl.heat = 0; pl.hot = false; pl.heatMax = 0; pl.dmg = 0; pl.dmgS = Math.random() < .5 ? -1 : 1; if (PV) PV.bend = 0; TUT.on = !!TUT.pend; TUT.pend = false; if (TUT.on) tutStart(); else $('#tut').hidden = true; gogReset(); todBike();
   if (CAR.on && career().rival && bots.some(b => b.rd.name === career().rival)) popTrick(career().rival + ' quer revanche!', 'Seu rival está no gate');
   if (CHL.id) { const C = CHALS.find(x => x.id === CHL.id); if (C.free) freeT = 60; if (C.id === 'hole') laps = 1; popTrick('Desafio: ' + C.name, 'Ouro: ' + C.fmt(C.goals()[0])); }
@@ -1471,7 +1477,7 @@ function startGame(md) { podClear(); GH.friend = GH.fpend || null; GH.fpend = nu
   world.userData.gate.forEach(g => g.rotation.z = 0); SND.start(SP);
 }
 function crash(why) {
-  if (state !== 'run') return; state = 'crash'; crashT = 0; lostTricks(); shake = .5; dust(pl.pos, 40, 6); big('Caiu!', why); dmgHit(); fallS = pl.roll ? Math.sign(pl.roll) : Math.random() < .5 ? -1 : 1; yellowAt(pl.s, pl.d); SND.cheer(-1); ANN.say('Queda de ' + RD.name + '!', 1);
+  if (state !== 'run') return; state = 'crash'; crashT = 0; lostTricks(); shake = .5; dust(pl.pos, 40, 6); big('Caiu!', why); dmgHit(); vib([90, 50, 140]); fallS = pl.roll ? Math.sign(pl.roll) : Math.random() < .5 ? -1 : 1; yellowAt(pl.s, pl.d); SND.cheer(-1); ANN.say('Queda de ' + RD.name + '!', 1);
   const rr = PV.riderRoot; rr.updateMatrixWorld(); const wp = new V3(), wq = new THREE.Quaternion(); rr.getWorldPosition(wp); rr.getWorldQuaternion(wq);
   PV.vis.remove(rr); scene.add(rr); rr.position.copy(wp); rr.quaternion.copy(wq); rr.scale.setScalar(SP.atv ? 1 : SP.scale);
   rag = { o: rr, v: pl.vel.clone().multiplyScalar(.85).add(new V3(0, 3, 0)), w: new V3((Math.random() - .5) * 8, (Math.random() - .5) * 4, -6 - Math.random() * 4) };
@@ -1559,11 +1565,25 @@ function renderChamp() {
   $('#chGo').hidden = done; $('#chGo').textContent = 'Correr a etapa ' + (c.round + 1) + ': ' + (next ? next.name : '');
 }
 $('#chGo').onclick = () => startGame('champ'); $('#chNew').onclick = () => { champNew(); renderChamp(); };
+/* ================= Placa de box, nomes, vibração e empinadas ================= */
+let pitT = 0;
+function pitBoard(lt) { const me = lap * TR.L + pl.s, all = bots.map(b => b.lap * TR.L + b.s).concat(me).sort((a, b) => b - a), pos = all.indexOf(me) + 1, v = TR.L / Math.max(lt, 5);
+  const ahead = pos > 1 ? (all[pos - 2] - me) / v : 0, behind = pos < all.length ? (me - all[pos]) / v : 0, e = $('#pitb'); e.innerHTML = ''; e.append('P' + pos + '  ·  ' + (laps - lap) + (laps - lap > 1 ? ' voltas' : ' volta'));
+  const sm = document.createElement('small'); sm.textContent = (pos > 1 ? 'Na frente: +' + ahead.toFixed(1) + ' s' : 'Você lidera!') + (pos < all.length ? '  ·  Atrás: -' + behind.toFixed(1) + ' s' : ''); e.appendChild(sm); e.hidden = false; pitT = 4.5; }
+function nameTag(rd) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = 'rgba(14,15,19,.7)'; g.fillRect(0, 8, 256, 48); g.fillStyle = rd.jersey; g.fillRect(0, 8, 46, 48);
+  g.fillStyle = '#fff'; g.font = '800 30px "Barlow Condensed", Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(String(rd.num), 23, 33); g.textAlign = 'left'; g.fillText(rd.name, 56, 33);
+  const t = new THREE.CanvasTexture(c), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.set(1.3, .33, 1); return sp; }
+function vib(p) { if (!+(save.vib ?? 1)) return; try { if (navigator.vibrate) navigator.vibrate(p); const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null, ms = Array.isArray(p) ? p.reduce((a, b) => a + b, 0) : p; if (gp && gp.vibrationActuator) gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, ms / 150), weakMagnitude: .5 }); } catch (e) { } }
+/* empinada (wheelie) e stoppie: segurar numa roda só dá pontos */
+const WH = { w: 0, s: 0 };
+function wheelieTick(dt) { if (state !== 'run' || SP.atv) { WH.w = WH.s = 0; return; } const v = Math.abs(pl.vel.dot(flatF)), r = pl.gnd[0] && !pl.gnd[1] && v > 4, f = pl.gnd[1] && !pl.gnd[0] && v > 3;
+  if (r) WH.w += dt; else { if (WH.w > 1.2) whBank('Wheelie', WH.w, 220); WH.w = 0; } if (f) WH.s += dt; else { if (WH.s > .7) whBank('Stoppie', WH.s, 420); WH.s = 0; } }
+function whBank(n, t, k) { const pts = Math.round(t * k / 10) * 10; if (mode === 'free' || mode === 'open') freePts += pts; if (mode === 'free' || mode === 'open' || t > 2.5) popTrick(n + ' ' + t.toFixed(1) + ' s', mode === 'free' || mode === 'open' ? '+' + pts : ''); if (t > 5) achUnlock('wheelie'); }
 /* ================= Troféus ================= */
 const ACH = [['tut', '🎓', 'Aluno aplicado', 'Termine o tutorial'], ['hole', '🚀', 'Holeshot', 'Chegue em 1º na primeira curva'], ['pod', '🥉', 'No pódio', 'Termine uma corrida entre os 3 primeiros'], ['win', '🏆', 'Primeira vitória', 'Vença uma corrida'],
   ['champ', '👑', 'Campeão', 'Ganhe um campeonato'], ['night', '🌙', 'Rei da noite', 'Vença uma corrida à noite'], ['tracks', '🗺️', 'Rodou o mundo', 'Termine corridas em todas as pistas'], ['jumps', '🦅', '100 saltos', 'Aterrisse 100 saltos'],
   ['trick5k', '🤸', 'Showman', 'Faça 5.000 pontos num freestyle'], ['scrub', '💨', 'Scrub', 'Faça seu primeiro scrub'], ['tear', '🥽', 'Visão limpa', 'Use um tear-off nos óculos'], ['gold', '🥇', 'Ouro', 'Ganhe uma medalha de ouro num desafio'],
-  ['gold4', '💎', 'Perfeito', 'Ouro nos 4 desafios da mesma pista'], ['rich', '💰', 'Rico', 'Junte R$ 20.000 na carreira'], ['crash50', '🤕', 'Casca grossa', 'Caia 50 vezes'], ['friend', '👻', 'Duelo', 'Corra contra o fantasma de um amigo']];
+  ['gold4', '💎', 'Perfeito', 'Ouro nos 4 desafios da mesma pista'], ['rich', '💰', 'Rico', 'Junte R$ 20.000 na carreira'], ['crash50', '🤕', 'Casca grossa', 'Caia 50 vezes'], ['friend', '👻', 'Duelo', 'Corra contra o fantasma de um amigo'], ['wheelie', '🤘', 'Empinador', 'Faça um wheelie de 5 segundos'], ['daily', '📅', 'Todo dia', 'Ganhe ouro no desafio do dia']];
 function achUnlock(id) { save.ach = save.ach || {}; if (save.ach[id]) return; const a = ACH.find(x => x[0] === id); if (!a) return; save.ach[id] = Date.now(); store(); setTimeout(() => { popTrick('Troféu: ' + a[2], a[3]); SND.cheer(.8); }, 900); }
 function st2(k) { save.stats = save.stats || {}; save.stats[k] = (save.stats[k] || 0) + 1; if (k === 'jumps' && save.stats.jumps >= 100) achUnlock('jumps'); if (k === 'crash' && save.stats.crash >= 50) achUnlock('crash50'); if (save.stats[k] % 10 === 0) store(); }
 function renderAch() { const box = $('#achList'), A = save.ach || {}; box.innerHTML = ''; $('#achInfo').textContent = Object.keys(A).length + ' de ' + ACH.length + ' troféus. Saltos: ' + ((save.stats || {}).jumps || 0) + ' · Quedas: ' + ((save.stats || {}).crash || 0);
@@ -1654,12 +1674,16 @@ const CHALS = [
   { id: 'lap', name: 'Volta rápida', mode: 'practice', low: true, desc: 'Faça uma volta abaixo do tempo (vale a melhor de 2).', goals: () => { const v = TR.L / Math.max(5, SP.vmax); return [v / .56, v / .5, v / .44]; }, fmt: v => fmt(v) },
   { id: 'air', name: 'Voo mais longo', mode: 'free', free: true, desc: 'Em 1 minuto, fique o máximo de tempo no ar num salto (e aterrisse!).', goals: () => [2, 1.5, 1], fmt: v => v.toFixed(2) + ' s' },
   { id: 'pts', name: 'Show de manobras', mode: 'free', free: true, desc: 'Em 1 minuto, faça pontos de freestyle.', goals: () => [5000, 3000, 1500], fmt: v => Math.round(v).toLocaleString('pt-BR') + ' pts' }];
-function startChal(id) { CHL.pend = id; startGame(CHALS.find(c => c.id === id).mode); }
+function startChal(id) { if (CHL.daily && dailyOf().c.id !== id) CHL.daily = null; CHL.pend = id; startGame(CHALS.find(c => c.id === id).mode); }
 function chalEnd(v) { if (state === 'done' || !CHL.id) return; const C = CHALS.find(c => c.id === CHL.id), g = C.goals(); let m = 0; if (v != null && v > 0) for (let i = 0; i < 3; i++) if (C.low ? v <= g[i] : v >= g[i]) { m = 3 - i; break; }
-  state = 'done'; save.medals = save.medals || {}; const k = C.id + '|' + TD.id, old = save.medals[k] || 0; if (m > old) { save.medals[k] = m; store(); } if (m === 3) { achUnlock('gold'); if (CHALS.every(c => save.medals[c.id + '|' + TD.id] === 3)) achUnlock('gold4'); } if (m) SND.cheer(1.4); ANN.say(m ? 'Medalha de ' + MEDAL[m].toLowerCase() + '!' : 'Não foi dessa vez.', 1); PV.lastPos = m ? 4 - m : 9;
+  state = 'done'; save.medals = save.medals || {}; const k = C.id + '|' + TD.id, old = save.medals[k] || 0; if (m > old) { save.medals[k] = m; store(); } if (CHL.daily === dailyOf().d && TD.id === dailyOf().t.id && (!save.daily || save.daily.d !== CHL.daily || save.daily.m < m)) { save.daily = { d: CHL.daily, m }; store(); if (m === 3) achUnlock('daily'); }
+  if (m === 3) { achUnlock('gold'); if (CHALS.every(c => save.medals[c.id + '|' + TD.id] === 3)) achUnlock('gold4'); } if (m) SND.cheer(1.4); ANN.say(m ? 'Medalha de ' + MEDAL[m].toLowerCase() + '!' : 'Não foi dessa vez.', 1); PV.lastPos = m ? 4 - m : 9;
   showResults((m ? 'Medalha de ' + MEDAL[m].toLowerCase() : 'Sem medalha') + ' · ' + C.name, 'Seu resultado: ' + (v != null && v > 0 ? C.fmt(v) : '—') + (m > old ? ' · Novo recorde de medalha nesta pista!' : '') + ' · ' + TD.name, g.map((x, i) => [MEDAL[3 - i], C.fmt(x), '', 3 - i === m]));
   $('#bAgain').textContent = 'Tentar de novo'; }
-function renderChal() { const t = curTrackDef(), box = $('#chalList'); box.innerHTML = ''; $('#chalInfo').textContent = 'Pista: ' + t.name + ' (troque em Pistas). Ganhe ouro, prata ou bronze em cada pista.';
+function dailyOf() { const d = Math.floor(Date.now() / 864e5); return { d, t: TRACKS[(d * 7) % TRACKS.length], c: CHALS[d % CHALS.length] }; }
+function renderChal() { const t = curTrackDef(), box = $('#chalList'); box.innerHTML = ''; { const D = dailyOf(), dm = save.daily && save.daily.d === D.d ? save.daily.m : 0, b = document.createElement('button'); b.type = 'button'; b.className = 'card on'; b.style.setProperty('--bc', '#e9a750');
+    const h = document.createElement('b'); h.textContent = 'Desafio do dia: ' + D.c.name + ' em ' + D.t.name + (dm ? ' · ' + MEDAL[dm] : ''); const sm = document.createElement('small'); sm.textContent = D.c.desc + ' Muda todo dia.'; b.append(h, sm);
+    b.onclick = () => { if (save.track !== D.t.id || TD.id !== D.t.id) { save.track = D.t.id; store(); buildWorld(); } CHL.daily = D.d; startChal(D.c.id); }; box.appendChild(b); } $('#chalInfo').textContent = 'Pista: ' + t.name + ' (troque em Pistas). Ganhe ouro, prata ou bronze em cada pista.';
   CHALS.forEach(C => { const m = (save.medals || {})[C.id + '|' + t.id] || 0, b = document.createElement('button'); b.type = 'button'; b.className = 'card'; b.style.setProperty('--bc', ['#555', '#c07a3a', '#c9ccd1', '#e9b82c'][m]);
     const h = document.createElement('b'); h.textContent = C.name + (m ? ' · ' + MEDAL[m] : ''); const sm = document.createElement('small'); sm.textContent = C.desc; b.append(h, sm); b.onclick = () => startChal(C.id); box.appendChild(b); }); }
 /* ================= Carreira: prêmio em dinheiro, patrocinadores e loja de motos ================= */
@@ -1927,7 +1951,7 @@ const panels = ['main', 'garage', 'riders', 'tracks', 'options', 'help', 'friend
 function showUI(which) { $('#tClu').hidden = +save.clutch !== 1 || curSpec().ev; panels.forEach(p => $('#' + p).hidden = p !== which); const g = which === 'game'; $('#hud').hidden = !g; $('#pbtn').hidden = !g; $('#touch').hidden = !(g && (matchMedia('(pointer: coarse)').matches || touched)); $('#results').hidden = true; $('#pause').hidden = true; $('#gog').hidden = !g; if (!g) $('#visor').hidden = true; if (which === 'main') refreshSummary(); }
 let touched = false; addEventListener('touchstart', () => { touched = true; }, { passive: true });
 $$('[data-go]').forEach(b => b.addEventListener('click', () => { showUI(b.dataset.go); if (b.dataset.go === 'garage') renderGarage(); if (b.dataset.go === 'riders') renderRiders(); if (b.dataset.go === 'tracks') renderTracks(); if (b.dataset.go === 'friends') renderFriends(); if (b.dataset.go === 'credits') renderCredits(); if (b.dataset.go === 'champ') renderChamp(); if (b.dataset.go === 'career') renderCareer(); if (b.dataset.go === 'look') renderLook(); if (b.dataset.go === 'chal') renderChal(); if (b.dataset.go === 'ach') renderAch(); }));
-$$('[data-mode]').forEach(b => b.addEventListener('click', () => startGame(b.dataset.mode)));
+$$('[data-mode]').forEach(b => b.addEventListener('click', () => { CHL.daily = null; startGame(b.dataset.mode); }));
 function refreshSummary() { $('#sPlayer').textContent = NET.prof && NET.prof.name ? NET.prof.name : 'sem nome ainda'; const sp = curSpec(); $('#sMoto').textContent = sp.name + ' · ' + CATS[sp.cat]; $('#sRider').textContent = curRider().name; $('#sTrack').textContent = curTrackDef().name; }
 let gBrand = null, gCat = 'all';
 function renderGarage() {
@@ -1968,6 +1992,7 @@ function renderTracks() { const box2 = $('#tlist'); box2.innerHTML = ''; TRACKS.
 function previewVehicle() { SP = tuned(curSpec()); RD = myRider(); if (PV) scene.remove(PV.root); PV = buildVehicle(SP, RD); scene.add(PV.root); attachXbot(PV); bots.forEach(b => scene.remove(b.V.root)); bots = []; placePlayer(6, 0); applyPose(0); todBike(); }
 $('#oGh').value = save.ghost ?? 1; $('#oGh').onchange = e => { save.ghost = +e.target.value; store(); };
 $('#oWx').value = save.wx || 0; $('#oWx').onchange = e => { save.wx = +e.target.value; store(); weatherApply(); };
+$('#oTags').value = save.tags ?? 1; $('#oTags').onchange = e => { save.tags = +e.target.value; store(); }; $('#oVib').value = save.vib ?? 1; $('#oVib').onchange = e => { save.vib = +e.target.value; store(); vib(60); };
 $('#oMus').value = save.mus ?? 1; $('#oMus').onchange = e => { save.mus = +e.target.value; store(); };
 $('#oTod').value = save.tod || 0; $('#oTod').onchange = e => { save.tod = +e.target.value; store(); weatherApply(); }; $('#oAnn').value = save.ann ?? 1; $('#oAnn').onchange = e => { save.ann = +e.target.value; store(); };
 $('#oWear').value = save.wear ?? 1; $('#oWear').onchange = e => { save.wear = +e.target.value; store(); };
@@ -1976,7 +2001,7 @@ $('#oQ').onchange = e => { save.q = e.target.value; store(); resize(); buildWorl
 $('#oCam').onchange = e => { save.cam = +e.target.value; store(); }; $('#oLaps').onchange = e => { save.laps = +e.target.value; store(); }; $('#oBots').onchange = e => { save.bots = +e.target.value; store(); }; $('#oSnd').onchange = e => { save.snd = +e.target.value; store(); SND.vol(); };
 let pausedFrom = null; function togglePause() { if (state === 'photo') return photoExit(); if (state === 'pause') { state = pausedFrom; $('#pause').hidden = true; last = performance.now(); } else if (['run', 'count', 'crash'].includes(state)) { pausedFrom = state; state = 'pause'; $('#pause').hidden = false; SND.update(1500, 0, 0, false); } }
 $('#pbtn').onclick = togglePause; $('#bResume').onclick = togglePause; $('#bRestart').onclick = () => CHL.id ? startChal(CHL.id) : startGame(CH.on ? 'champ' : CAR.on ? 'career' : mode); $('#bQuit').onclick = toMenu; $('#bAgain').onclick = () => { if (CHL.id) { startChal(CHL.id); return; } if (CAR.on) { toMenu(); showUI('career'); renderCareer(); return; } if (CH.on) { toMenu(); showUI('champ'); renderChamp(); return; } startGame(WK && WK.phase === 'race' ? 'race' : mode === 'quali' ? 'weekend' : mode); }; $('#bMenu').onclick = toMenu; $('#bReplay').onclick = startReplay; $('#rpExit').onclick = endReplay; $('#rpCamB').onclick = () => { RP.mode = (RP.mode + 1) % 3; RP.camS = null; RP.snap = true; $('#rpCam').textContent = ['Câmera de TV', 'Câmera atrás', 'Helicóptero'][RP.mode]; };
-function toMenu() { podClear(); TUT.on = false; $('#tut').hidden = true; GH.friend = null; CHL.id = null; if (PV && PV.headM) PV.headM.visible = true; boardSet(-1); if (TR) yellowClear(); ghostClear(); $('#rpBar').hidden = true; state = 'menu'; SND.update(1500, 0, 0, false); if (rag) { scene.remove(rag.o); rag = null; } previewVehicle(); showUI('main'); camInit = false; }
+function toMenu() { podClear(); if (WET.force) { WET.force = false; weatherApply(); } $('#pitb').hidden = true; TUT.on = false; $('#tut').hidden = true; GH.friend = null; CHL.id = null; if (PV && PV.headM) PV.headM.visible = true; boardSet(-1); if (TR) yellowClear(); ghostClear(); $('#rpBar').hidden = true; state = 'menu'; SND.update(1500, 0, 0, false); if (rag) { scene.remove(rag.o); rag = null; } previewVehicle(); showUI('main'); camInit = false; }
 
 /* ================= Jogadores: nome único e amigos ================= */
 /* GitHub: para ligar amigos fora do Claude, cole aqui a configuração do seu projeto Firebase, por exemplo:
@@ -2194,7 +2219,7 @@ function frame(now) {
     acc += dt; const h = save.q === 'low' ? 1 / 120 : 1 / 240; let n = 0; while (acc >= h && n < 12) { plStep(h); acc -= h; n++; } if (n >= 12) acc = 0;
     trickTick(dt);
     const q = near(pl.pos.x, pl.pos.z) || gridQ(pl.pos.x, pl.pos.z); pl.d = q.d;
-    if (state === 'run' && Math.abs(q.d) < 30) { const ds = q.s - lastS; if (ds < -TR.L / 2 && half) { const lt = raceT - lapStart; ghostLap(lt); lap++; lapStart = raceT; half = false; if (bestLapRun == null || lt < bestLapRun) bestLapRun = lt; const key = TD.id + '|' + SP.cat; if (!save.best[key] || lt < save.best[key]) { save.best[key] = lt; store(); netSaveBests(); bestLap = lt; popTrick('Melhor volta!', fmt(lt)); } else popTrick('Volta ' + lap, fmt(lt)); if (mode === 'race' && lap >= laps) finishRace(); if (mode === 'quali' && lap >= laps) finishQuali(); if (CHL.id === 'lap' && lap >= 2) chalEnd(bestLapRun); if (mode === 'race' && lap === laps - 1 && state === 'run') ANN.say('Última volta!', 1); secStart = raceT; secIdx = 0; }
+    if (state === 'run' && Math.abs(q.d) < 30) { const ds = q.s - lastS; if (ds < -TR.L / 2 && half) { const lt = raceT - lapStart; ghostLap(lt); lap++; lapStart = raceT; half = false; if (mode === 'race' && lap < laps && bots.length) pitBoard(lt); if (bestLapRun == null || lt < bestLapRun) bestLapRun = lt; const key = TD.id + '|' + SP.cat; if (!save.best[key] || lt < save.best[key]) { save.best[key] = lt; store(); netSaveBests(); bestLap = lt; popTrick('Melhor volta!', fmt(lt)); } else popTrick('Volta ' + lap, fmt(lt)); if (mode === 'race' && lap >= laps) finishRace(); if (mode === 'quali' && lap >= laps) finishQuali(); if (CHL.id === 'lap' && lap >= 2) chalEnd(bestLapRun); if (mode === 'race' && lap === laps - 1 && state === 'run') ANN.say('Última volta!', 1); secStart = raceT; secIdx = 0; }
       if (secIdx < 2 && q.s > TR.L * (secIdx + 1) / 3 && lastS <= TR.L * (secIdx + 1) / 3) { const st = raceT - secStart, k = TD.id + '|' + secIdx, b = secBest[k]; $('#sec').textContent = 'Setor ' + (secIdx + 1) + ': ' + fmt(st) + (b ? (st < b ? '  ▲ -' : '  ▼ +') + Math.abs(st - b).toFixed(2) : ''); if (!b || st < b) secBest[k] = st; secStart = raceT; secIdx++; } if (q.s > TR.L * .45 && q.s < TR.L * .6) half = true; pl.s = q.s; lastS = q.s; }
     if (state === 'run' && mode !== 'open' && Math.abs(q.d) > (TD.stadium ? TR.W / 2 + 4.3 : 45)) crash(TD.stadium ? 'Bateu nos blocos!' : 'Saiu da pista!');
     if (state === 'run' && pl.pos.y < height(pl.pos.x, pl.pos.z) - 3) crash('Caiu no buraco!');
@@ -2202,12 +2227,13 @@ function frame(now) {
     if (state === 'count') { countT += dt; const ph = !CNT.boards ? -1 : countT < 2.2 ? 30 : countT < 4.4 ? 5 : 0;
       if (ph !== CNT.ph) { CNT.ph = ph; boardSet(ph); if (ph === 30) ANN.say('Placa de trinta segundos.', 1); if (ph === 30) big('30', 'Placa de 30 segundos · ' + (save.clutch == 1 ? 'puxe a embreagem e encha o giro' : 'segure o acelerador para encher o giro')); else if (ph === 5) big('5', 'Placa de 5 · o gate cai a qualquer momento!'); else if (ph === 0) big(''); }
       if (!CNT.boards && countT < CNT.drop) big(String(Math.max(1, Math.ceil(CNT.drop - countT))), countT < .8 ? (mode === 'open' ? 'Saia da pista e explore! Tem rampas pelo mapa.' : mode === 'free' ? 'Faça manobras nos saltos!' : 'Segure o acelerador para encher o giro') : '');
-      if (countT >= CNT.drop) { boardSet(-1); SND.cheer(1.2); if (CNT.boards) ANN.say('O gate caiu!', 1); state = 'run'; GH.rec = []; GH.rt = 0; big('Vai!', '', .8); world.userData.gate.forEach(g => g.userData.drop = 1); bestLapRun = null; if (+save.clutch === 1) { const f = pl.frpm; if (f > .55 && f < .88) { popTrick('Holeshot!', 'Largada perfeita'); pl.vel.addScaledVector(flatF, 2.5); } else if (f >= .88) popTrick('Giro alto demais', 'Segure a frente para não empinar'); else if (f < .3) popTrick('Giro baixo', 'A moto afogou na largada'); } } }
+      if (countT >= CNT.drop) { boardSet(-1); SND.cheer(1.2); if (CNT.boards) ANN.say('O gate caiu!', 1); vib(30); state = 'run'; GH.rec = []; GH.rt = 0; big('Vai!', '', .8); world.userData.gate.forEach(g => g.userData.drop = 1); bestLapRun = null; if (+save.clutch === 1) { const f = pl.frpm; if (f > .55 && f < .88) { popTrick('Holeshot!', 'Largada perfeita'); pl.vel.addScaledVector(flatF, 2.5); } else if (f >= .88) popTrick('Giro alto demais', 'Segure a frente para não empinar'); else if (f < .3) popTrick('Giro baixo', 'A moto afogou na largada'); } } }
     if (['run', 'crash', 'done'].includes(state)) raceT += dt;
     world.userData.gate.forEach(g => { if (g.userData.drop) g.rotation.z = Math.max(-Math.PI / 2, g.rotation.z - dt * 7); });
     if (state === 'crash') { crashT += dt; if (rag) { rag.v.y -= 9.81 * dt; rag.o.position.addScaledVector(rag.v, dt); rag.o.rotation.x += rag.w.x * dt; rag.o.rotation.z += rag.w.z * dt; const g = height(rag.o.position.x, rag.o.position.z) + .25; if (rag.o.position.y < g) { rag.o.position.y = g; rag.v.y = Math.abs(rag.v.y) * .3; rag.v.x *= .82; rag.v.z *= .82; const hs = Math.hypot(rag.v.x, rag.v.z); if (rag.w.lengthSq() > .01 || hs > .5) { rag.w.x *= .6; rag.w.z = -hs / .3; } if (hs > 1.5 && Math.random() < .5) dust(rag.o.position, 2, 1.2); } } if (crashT > 2.4 / (RD.recover || 1)) respawn(); }
     if (mode === 'free' && state === 'run') { freeT -= dt; if (freeT <= 0 && freePts >= 5000) achUnlock('trick5k'); if (freeT <= 0 && CHL.id) chalEnd(CHL.id === 'pts' ? freePts : CHL.v); else if (freeT <= 0) { state = 'done'; const old = save.bestFree[TD.id] || 0; if (freePts > old) { save.bestFree[TD.id] = Math.round(freePts); store(); netSaveBests(); } showResults(Math.round(freePts).toLocaleString('pt-BR') + ' pontos', freePts > old ? 'Novo recorde de freestyle nesta pista!' : 'Recorde: ' + old.toLocaleString('pt-BR') + ' pontos', []); } }
-    if (!POD.on) { bots.forEach(b => botTick(b, dt)); contactTick(dt); } gogTick(dt); tutTick(dt); if (GH.friend && state === 'run' && lap >= 1) achUnlock('friend');
+    if (!POD.on) { bots.forEach(b => botTick(b, dt)); contactTick(dt); } gogTick(dt); wheelieTick(dt); if (pitT > 0 && (pitT -= dt) <= 0) $('#pitb').hidden = true;
+    if (!WET.force && state === 'run' && raceT > WET.rainAt) { WET.force = true; weatherApply(); popTrick('Começou a chover!', 'A pista vai ficar escorregadia'); ANN.say('Começou a chover!', 1); } tutTick(dt); if (GH.friend && state === 'run' && lap >= 1) achUnlock('friend');
     if (mode === 'race' && state === 'run' && lap === 0 && !HS.done && pl.s > 120 && pl.s < TR.L / 2) { HS.done = true; const pos = 1 + bots.filter(b => b.lap * TR.L + b.s > pl.s).length;
       if (pos === 1) { achUnlock('hole'); popTrick('Holeshot!', 'Você chegou na frente na 1ª curva'); ANN.say('Holeshot para ' + RD.name + '!', 1); } else { const ld = bots.reduce((a, b) => (b.lap * TR.L + b.s > a.lap * TR.L + a.s ? b : a)); ANN.say('Holeshot para ' + ld.rd.name + '!', 1); }
       if (CHL.id === 'hole') chalEnd(pos); } if (TR) yellowTick(dt);
