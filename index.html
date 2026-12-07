@@ -121,6 +121,14 @@ tr.me td { color: var(--acc); font-weight: 800; }
 .fr .acts { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; }
 .fr .acts button { padding: 5px 10px; font-size: 15px; }
 .ok { color: #7fd36a; } .bad { color: #ff8a7a; }
+#tut { position: fixed; top: calc(52px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: min(460px, 92vw); padding: 10px 14px; border-radius: 12px; background: rgba(14,15,19,.82); border: 1px solid var(--acc); text-align: center; pointer-events: none; }
+#tut b { display: block; font-size: 20px; color: var(--acc); } #tut small { display: block; font-size: 15px; color: #fff; }
+#photoBar { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; padding: 0 12px; }
+#photoBar span { width: 100%; text-align: center; color: #fff; text-shadow: 0 1px 3px #000; font-size: 14px; }
+#photoBar button { padding: 8px 14px; }
+.ach { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.05); }
+.ach i { font-style: normal; font-size: 26px; width: 34px; text-align: center; } .ach.off { opacity: .45; } .ach b { display: block; } .ach small { color: var(--mut); }
+#loading small { display: block; font-size: 16px; color: var(--mut); margin-top: 10px; max-width: 80vw; text-align: center; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); font-size: 24px; }
 @media (max-width: 700px) {
   .panel, .panel.wide { top: auto; height: 62%; width: 100%; border-right: 0; border-top: 1px solid var(--line); padding-top: 14px; background: rgba(14,15,19,.94); }
@@ -137,6 +145,8 @@ tr.me td { color: var(--acc); font-weight: 800; }
 
 <canvas id="gl" aria-label="Pista de motocross em 3D"></canvas>
 <div id="loading">Preparando a pista…</div>
+<div id="tut" hidden></div>
+<div id="photoBar" hidden><span>Arraste para girar a câmera</span><button type="button" id="phZin">+</button><button type="button" id="phZout">−</button><button type="button" id="phF">Filtro: normal</button><button type="button" class="go" id="phSave">Salvar foto</button><button type="button" id="phExit">Sair</button></div>
 
 <div id="hud" hidden>
   <div class="hb" id="hudL"><div id="pos">1º <small>/ 6</small></div><div id="lap">Volta 1/3</div><div id="lt">0:00.00</div><div id="bl">Melhor volta: —</div><div id="sec" style="font-size:14px;color:var(--mut)"></div><div id="yflag" hidden style="margin-top:4px;padding:3px 8px;border-radius:6px;background:#ffd200;color:#111;font-weight:800;font-size:15px">⚑ Bandeira amarela: piloto caído à frente</div></div>
@@ -172,10 +182,12 @@ tr.me td { color: var(--acc); font-weight: 800; }
     <button type="button" data-mode="race">Corrida rápida<small>Direto para o gate</small></button>
     <button type="button" data-mode="free">Freestyle<small>2 min de manobras</small></button>
     <button type="button" data-mode="practice">Treino<small>Pista livre</small></button>
+    <button type="button" id="bTut">Tutorial<small>Aprenda passo a passo</small></button>
     <button type="button" data-go="champ">Campeonato<small>Etapas em todas as pistas</small></button>
     <button type="button" data-mode="open">Mundo aberto<small>Ande livre por todo o mapa</small></button>
     <button type="button" data-go="career">Carreira<small>Prêmios, patrocínio e loja de motos</small></button>
     <button type="button" data-go="chal">Desafios<small>Medalhas de ouro, prata e bronze</small></button>
+    <button type="button" data-go="ach">Troféus<small>Suas conquistas</small></button>
   </div>
   <h3>Preparar</h3>
   <div class="nav">
@@ -232,6 +244,7 @@ tr.me td { color: var(--acc); font-weight: 800; }
   <div class="opt"><label for="oWx">Clima</label><select id="oWx"><option value="0">Seco</option><option value="1">Pista molhada</option><option value="2">Chuva</option></select></div>
   <div class="opt"><label for="oWear">Desgaste da pista</label><select id="oWear"><option value="0">Desligado</option><option value="1">Normal</option><option value="2">Rápido</option><option value="3">Já começa gasta</option></select></div>
   <div class="opt"><label for="oTod">Hora do dia</label><select id="oTod"><option value="0">Dia</option><option value="1">Entardecer</option><option value="2">Noite (farol na moto)</option></select></div>
+  <div class="opt"><label for="oMus">Música no menu</label><select id="oMus"><option value="1">Ligada</option><option value="0">Desligada</option></select></div>
   <div class="opt"><label for="oAnn">Locutor</label><select id="oAnn"><option value="1">Ligado</option><option value="0">Desligado</option></select></div>
   <div class="opt"><label for="oSnd">Som</label><select id="oSnd"><option value="1">Ligado</option><option value="0">Desligado</option></select></div>
   <button type="button" data-go="credits">Créditos</button>
@@ -244,6 +257,12 @@ tr.me td { color: var(--acc); font-weight: 800; }
   <table id="chTable"></table>
   <button type="button" class="go" id="chGo">Correr</button>
   <button type="button" id="chNew">Começar um campeonato novo</button>
+</section>
+
+<section class="panel" id="ach" hidden>
+  <div class="top"><button type="button" data-go="main">← Voltar</button><h2>Troféus</h2></div>
+  <p class="mut" id="achInfo"></p>
+  <div id="achList" style="display:flex;flex-direction:column;gap:6px"></div>
 </section>
 
 <section class="panel" id="chal" hidden>
@@ -275,6 +294,8 @@ tr.me td { color: var(--acc); font-weight: 800; }
     <label>Camisa <input type="color" data-lk="jersey"></label>
     <label>Calça <input type="color" data-lk="pants"></label>
     <label>Luvas <input type="color" data-lk="glove"></label>
+    <label>Estilo do gráfico <select id="lkStyle"><option value="">Listras</option><option value="chamas">Chamas</option><option value="xadrez">Xadrez</option><option value="limpo">Limpo</option></select></label>
+    <label>Patrocinador na lateral <input type="text" id="lkSpon" maxlength="12" placeholder="FANTASY" style="width:110px"></label>
   </div>
   <button type="button" id="lkReset">Voltar às cores originais</button>
   <button type="button" class="go" data-go="main">Pronto</button>
@@ -308,6 +329,8 @@ tr.me td { color: var(--acc); font-weight: 800; }
   <div class="top"><button type="button" data-go="main">← Voltar</button><h2>Como jogar</h2></div>
   <h3>Teclado</h3>
   <div class="keys"><b>W</b><span>acelera</span><b>S</b><span>freio traseiro (trava e derrapa)</span><b>Espaço</b><span>freio dianteiro (cuidado com ele inclinado na curva)</span><b>A / D</b><span>inclina a moto para fazer a curva (no ar: whip)</span><b>Shift</b><span>embreagem (no modo manual: puxe, encha o giro e solte na largada; soltar sem acelerar parado faz o motor morrer)</span><b>← / →</b><span>joga o peso do corpo para o lado (para dentro da curva, a moto vira mais)</span><b>Q / E</b><span>reduz / sobe marcha (no câmbio manual)</span><b>↑ / ↓</b><span>corpo para frente / para trás (no ar gira a moto, dá até mortal)</span><b>C</b><span>troca a câmera</span><b>R</b><span>volta para a pista</span><b>Esc</b><span>pausa</span></div>
+  <h3>Modo foto, troféus e fantasma de amigo</h3>
+  <p class="mut">Na pausa, toque em "Modo foto": arraste para girar a câmera, troque o filtro e salve a imagem. Em Amigos, o botão "Correr contra o fantasma" aparece quando seu amigo já tem uma volta salva na pista escolhida.</p>
   <h3>Óculos, motor e locutor</h3>
   <p class="mut"><b>T</b> (ou o botão "Óculos"): puxa uma película (tear-off) e limpa a lama dos óculos. Andar colado atrás de alguém ou na lama suja a tela. A barrinha embaixo do giro é a temperatura do motor: segurar o giro no talo esquenta e a moto perde força até esfriar (na carreira isso custa manutenção). A câmera "Capacete" (tecla C) mostra a visão de dentro do capacete.</p>
   <h3>Pré-carga e scrub</h3>
@@ -324,6 +347,7 @@ tr.me td { color: var(--acc); font-weight: 800; }
   <h2>Pausado</h2>
   <button type="button" class="go" id="bResume">Continuar</button>
   <button type="button" id="bRestart">Recomeçar</button>
+  <button type="button" id="bPhoto">Modo foto</button>
   <button type="button" id="bQuit">Sair para o menu</button>
 </div></section>
 
@@ -468,7 +492,7 @@ function tuned(sp) {
   t.W = sp.W.map(w => Object.assign({}, w, { k: w.k * ks, dc: w.dc * Math.sqrt(ks), dr: w.dr * Math.sqrt(ks) })); t.landV = sp.landV * (ks > 1 ? 1.08 : ks < 1 ? .94 : 1);
   t.vmax = sp.vmax * gr; t.Fmax = sp.Fmax / Math.sqrt(gr) * (gr < 1 ? 1.04 : gr > 1 ? .96 : 1); t.tireIdx = u.tire;
   const wetT = () => WET.on || TD.id === 'pantano'; Object.defineProperty(t, 'tire', { get: () => u.tire === 3 ? (wetT() ? 1.12 : .95) : SETUP.tire[u.tire][1] });
-  t.rrT = u.tire === 2 ? 1.12 : u.tire === 0 ? .9 : 1; const L = save.look || {}; if (L.bike || L.bike2) { const br = BRANDS.find(x => x.id === sp.brand.id) || sp.brand; t.brandOv = Object.assign({}, br, { col: L.bike || br.col, sec: L.bike2 || br.sec }); } return t;
+  t.rrT = u.tire === 2 ? 1.12 : u.tire === 0 ? .9 : 1; const L = save.look || {}; if (L.bike || L.bike2 || L.style || L.spons) { const br = BRANDS.find(x => x.id === sp.brand.id) || sp.brand; t.brandOv = Object.assign({}, br, { col: L.bike || br.col, sec: L.bike2 || br.sec, style: L.style || '', spons: L.spons || '' }); } return t;
 }
 const curRider = () => RIDERS.find(r => r.id === save.rider) || RIDERS[0];
 /* visual personalizado do jogador: número, cores do macacão, capacete e gráfico da moto */
@@ -847,17 +871,20 @@ function wheel(r, wide, matT, matR) {
 /* pintura de corrida das motos: faixas, nome da marca e adesivos fictícios */
 const LIVERY = {};
 function liveryTex(br) {
-  const lk = br.id + br.col + br.sec; if (LIVERY[lk]) return LIVERY[lk];
+  const lk = br.id + br.col + br.sec + (br.style || '') + (br.spons || ''); if (LIVERY[lk]) return LIVERY[lk];
   const light = c => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) > 150; };
   const t = canvasTex(1024, 512, (g, w, h) => {
     g.fillStyle = br.col; g.fillRect(0, 0, w, h);
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.18)'); gr.addColorStop(.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.18)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = br.sec; g.beginPath(); g.moveTo(0, h * .72); g.lineTo(w, h * .52); g.lineTo(w, h); g.lineTo(0, h); g.fill();
-    const ac = light(br.col) ? '#111' : '#fff'; g.fillStyle = ac; g.globalAlpha = .9;
-    for (let k = 0; k < 4; k++) { const x = w * .08 + k * 46; g.beginPath(); g.moveTo(x, h * .7 - k * 4); g.lineTo(x + 26, h * .7 - k * 4); g.lineTo(x + 86, h * .3); g.lineTo(x + 60, h * .3); g.fill(); }
-    g.globalAlpha = 1; g.strokeStyle = ac; g.lineWidth = 10; g.beginPath(); g.moveTo(w * .35, h * .66); g.bezierCurveTo(w * .55, h * .5, w * .75, h * .62, w, h * .4); g.stroke();
+    const ac = light(br.col) ? '#111' : '#fff', sty = br.style || '';
+    if (sty === 'chamas') { [[br.sec, 1], [ac, .55]].forEach(([c, f]) => { g.fillStyle = c; g.globalAlpha = f === 1 ? 1 : .8; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 64) { const t = x / w; g.quadraticCurveTo(x + 20, h * (1 - (.25 + .45 * t) * f) , x + 32, h * (1 - (.5 + .4 * t) * f)); g.quadraticCurveTo(x + 40, h * (1 - (.2 + .3 * t) * f), x + 64, h * (1 - .12 * f)); } g.lineTo(w, h); g.fill(); }); g.globalAlpha = 1; }
+    else if (sty === 'xadrez') { g.fillStyle = br.sec; g.fillRect(0, h * .78, w, h * .22); for (let x = 0, k = 0; x < w; x += 32, k++) for (let r = 0; r < 3; r++) { g.fillStyle = (k + r) % 2 ? br.sec : ac; g.fillRect(x, h * .6 + r * 24, 32, 24); } }
+    else { g.fillStyle = br.sec; g.beginPath(); g.moveTo(0, h * (sty === 'limpo' ? .86 : .72)); g.lineTo(w, h * (sty === 'limpo' ? .8 : .52)); g.lineTo(w, h); g.lineTo(0, h); g.fill(); }
+    g.fillStyle = ac; g.globalAlpha = .9;
+    if (!sty) for (let k = 0; k < 4; k++) { const x = w * .08 + k * 46; g.beginPath(); g.moveTo(x, h * .7 - k * 4); g.lineTo(x + 26, h * .7 - k * 4); g.lineTo(x + 86, h * .3); g.lineTo(x + 60, h * .3); g.fill(); }
+    g.globalAlpha = 1; g.strokeStyle = ac; g.lineWidth = sty ? 0 : 10; if (sty) g.strokeStyle = 'rgba(0,0,0,0)'; g.beginPath(); g.moveTo(w * .35, h * .66); g.bezierCurveTo(w * .55, h * .5, w * .75, h * .62, w, h * .4); g.stroke();
     g.save(); g.translate(w * .62, h * .4); g.transform(1, 0, -.25, 1, 0, 0); g.fillStyle = ac; g.font = '900 120px "Barlow Condensed", Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(br.name.toUpperCase(), 0, 0); g.restore();
-    const sp = [['FANTASY', '#e9a750', '#111'], ['BRAP', '#111', '#fff'], ['TERRA', '#fff', '#111'], ['LAMA', '#1f5fd6', '#fff']];
+    const sp = [[(br.spons || 'FANTASY').toUpperCase(), '#e9a750', '#111'], ['BRAP', '#111', '#fff'], ['TERRA', '#fff', '#111'], ['LAMA', '#1f5fd6', '#fff']];
     sp.forEach(([n, bg, fg], k) => { const x = w * .36 + k * 150, y = h * .78; g.fillStyle = bg; g.fillRect(x, y, 136, 48); g.fillStyle = fg; g.font = '800 34px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, x + 68, y + 26); });
     g.globalAlpha = .06; for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < .5 ? '#000' : '#fff'; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1); } g.globalAlpha = 1;
     for (let i = 0; i < 160; i++) { const x = Math.random() * w, y = h * (.72 + Math.random() * .28), r = 2 + Math.random() * 10; g.fillStyle = `rgba(${80 + Math.random() * 30},${55 + Math.random() * 20},${35 + Math.random() * 10},${.35 + Math.random() * .45})`; g.beginPath(); g.ellipse(x, y, r * (1 + Math.random()), r * .55, Math.random() * 3, 0, 7); g.fill(); }
@@ -981,7 +1008,7 @@ function poseRider(V, lean, crouch, tk, tkb) {
   const atv = V.sp.atv, base = atv ? { hip: new V3(-.26, .2 - crouch * .3, 0), ta: .35 } : { hip: new V3(-.32 + .17 * lean, .5 - crouch, 0), ta: .7 + .3 * lean };
   const t = tk && TP[tk] ? TP[tk] : null, k = t ? tkb : 0, L3 = (a, arr) => arr ? a.clone().lerp(new V3(...arr), k) : a.clone();
   const D = V.dyn || { x: 0, y: 0, z: 0 }, hip = L3(base.hip, t && t.hip).add(new V3(D.x, -Math.abs(D.y), D.z + (V.latW || 0) * .13)).add(V.hipOff || new V3()), ta = lerp(base.ta, t && t.ta != null ? t.ta : base.ta, k) + D.x * 2.2;
-  const fl = L3(V.pegs[0], t && t.fl), fr = L3(V.pegs[1], t && t.fr), hl = L3(V.grips[0], t && t.hl), hr = L3(V.grips[1], t && t.hr);
+  const fl = L3(V.pegs[0], t && t.fl), fr = L3(V.pegs[1], t && t.fr), hl = L3(V.grips[0], t && t.hl), hr = L3(V.grips[1], t && t.hr); if (V.bend) { hl.x += V.bend * .07; hr.x -= V.bend * .07; }
   /* perna para fora na curva (pé de dentro vai para frente, perto do chão) e pé no chão quando a moto está parada */
   if (!atv) { const lo = V.legOut || 0, fd = V.footDown || 0, sc = V.sp.scale, gy = -(V.sp.r - V.sp.axY) / sc + .06;
     if (Math.abs(lo) > .01) (lo < 0 ? fl : fr).lerp(new V3(V.pegs[0].x + .46, V.pegs[0].y + .02, Math.sign(lo) * .52), Math.abs(lo));
@@ -1143,7 +1170,7 @@ function attachBike(V, bot) {
   const br = (sp.brandOv || BRANDS.find(b => b.id === sp.brand.id) || sp.brand), src = BK.gltf.scene, mats = {};
   const frame = br.id === 'ferox' ? br.col : br.id === 'rubra' || br.id === 'brava' ? '#c9ccd1' : '#2a2c30';
   const matFor = m => { const n = m.name || ''; if (mats[n]) return mats[n]; let x;
-    if (/Orange Plastics/.test(n)) x = new THREE.MeshPhysicalMaterial({ color: CL(br.col), roughness: .3, clearcoat: .8, clearcoatRoughness: .15 });
+    if (/Orange Plastics/.test(n)) { x = new THREE.MeshPhysicalMaterial({ color: CL(br.style || br.spons ? '#ffffff' : br.col), roughness: .3, clearcoat: .8, clearcoatRoughness: .15 }); if (br.style || br.spons) { const t = liveryTex(br).clone(); t.needsUpdate = true; t.repeat.set(1, 1); t.offset.set(0, 0); x.map = t; } }
     else if (/Orange Metal/.test(n)) x = new THREE.MeshStandardMaterial({ color: CL(frame), roughness: .35, metalness: .5 });
     else if (/Fuel Tank/.test(n)) x = new THREE.MeshStandardMaterial({ color: CL(br.col === '#f4f4f4' ? '#e8e8e8' : '#f1ede6'), roughness: .25 });
     else if (/Dark Plastics/.test(n) && br.id !== 'ferox') x = new THREE.MeshStandardMaterial({ color: CL(br.sec === '#f2f2f2' || br.sec === '#f4f4f4' ? '#e9eaec' : '#1d1e21'), roughness: .55 });
@@ -1288,11 +1315,11 @@ function plStep(dt) {
     pl.whip *= Math.max(0, 1 - dt * 10); pl.scrub = 0;
     /* pré-carga: segure para afundar a suspensão; solte na boca do salto para a moto saltar mais */
     if (pl.pre && !crashed && drive) { pl.preC = Math.min(1, (pl.preC || 0) + dt / .4); F.addScaledVector(n0, -m * 9.81 * .55 * pl.preC); }
-    else if (pl.preC > 0) { if (!crashed && drive) { pl.vel.addScaledVector(n0, pl.preC * 2.6); if (pl.preC > .7) popTrick('Pré-carga!', ''); } pl.preC = 0; }
+    else if (pl.preC > 0) { if (!crashed && drive) { pl.vel.addScaledVector(n0, pl.preC * 2.6); if (pl.preC > .7) { popTrick('Pré-carga!', ''); TUT.ev.pre = 1; } } pl.preC = 0; }
   } else {
     if (pl.preC > 0 && !pl.pre) pl.preC = 0;
     /* scrub: deitar a moto (whip) e jogar o peso para frente logo depois da rampa deixa o salto mais baixo e rápido */
-    if (!crashed && !sp.atv && pl.air < .5 && pl.vel.y > .8 && Math.abs(pl.whip) > .45 && pl.lean > .25) { pl.vel.y -= pl.vel.y * dt * 3.2; if (!pl.scrub) { pl.scrub = 1; popTrick('Scrub!', 'Salto mais baixo, chega antes no chão'); } }
+    if (!crashed && !sp.atv && pl.air < .5 && pl.vel.y > .8 && Math.abs(pl.whip) > .45 && pl.lean > .25) { pl.vel.y -= pl.vel.y * dt * 3.2; if (!pl.scrub) { pl.scrub = 1; popTrick('Scrub!', 'Salto mais baixo, chega antes no chão'); achUnlock('scrub'); TUT.ev.scrub = 1; } }
     pl.yr = 0; pl.wspin = pl.thr * .5;
     if (!crashed) { tq += (-pl.lean * m * 4.2 * sp.air * (RD.air || 1)) + (pl.thr * .5 - Math.max(pl.brkR, pl.brkF) * .7) * m * 1.1 * sp.air; pl.yaw -= pl.steer * .7 * dt; }
     tq -= pl.pr * m * (crashed ? .1 : 1.05);
@@ -1313,6 +1340,7 @@ function landed() {
   if (tb > .35) return crash('Ainda estava na manobra!');
   if (vin > sp.landV * (RD.land || 1)) return crash('Queda muito forte!');
   if (vin > 4) { shake = Math.min(.5, vin * .03); SND.thud(vin); dust(pl.pos, 10 + vin * 2, 4, null, true); }
+  st2('jumps'); if (TUT.on && pl.airLast > .5) TUT.ev.land = 1; if (trick.list.length || trick.whipMax > .7) TUT.ev.trick = 1;
   bankTricks(Math.abs(rel) < .25); if (CHL.id === 'air' && pl.airLast > CHL.v) { CHL.v = pl.airLast; popTrick(pl.airLast.toFixed(2) + ' s no ar', 'Recorde do desafio'); }
 }
 
@@ -1364,14 +1392,16 @@ function botTick(b, dt) {
     if (Math.random() < dt * .0035 * (1.15 - b.skill) * (WET.on ? 2 : 1) * (kmax > .02 ? 3 : 1) * (care ? .3 : agg ? 1.6 : 1)) botCrash(b); }
   b.v += clamp(vt - b.v, -9 * gm * dt, Math.min(7, b.sp.Fmax / b.sp.m * .85) * gm * dt * (b.pers === 'largador' && raceT < 6 ? 1.35 : 1));
   b.s += b.v * dt; if (b.s >= L) { b.s -= L; b.lap++; if (mode === 'race' && b.lap >= laps && b.fin == null) b.fin = raceT; }
-  if (state === 'run') b.wt -= dt; if (b.wt <= 0) { b.off = (Math.random() - .5) * 2.4; b.wt = 2 + Math.random() * 3; } if (state === 'run' || b.lap > 0) b.dT = sArr(TR.line, b.s + 5) + (b.off || 0); b.d += (b.dT - b.d) * dt * .8; b.brk = vt < b.v - .6;
+  if (state === 'run') b.wt -= dt; if (b.wt <= 0) { b.off = (Math.random() - .5) * 2.4; b.wt = 2 + Math.random() * 3; } if (state === 'run' || b.lap > 0) { const kk = sArr(TR.kap, b.s + 8), lb = b.pers === 'agressivo' ? 1.3 : b.pers === 'cuidadoso' ? -1.3 : (b.lb ?? (b.lb = (Math.random() - .5) * 2)); b.dT = sArr(TR.line, b.s + 5) + (b.off || 0) - Math.sign(kk) * Math.min(1, Math.abs(kk) * 50) * lb; } b.d += (b.dT - b.d) * dt * .8; b.brk = vt < b.v - .6;
   const g = trackH(b.s, b.d), slope = (trackH(b.s + .5, b.d) - trackH(b.s - .5, b.d));
   b.y += b.vy * dt; b.vy -= 9.81 * dt;
-  if (b.y <= g) { if (b.air > .35) { b.susp = .12; if (b.air > .8 && state === 'run' && Math.random() < .05 * (1.15 - b.skill) * 4) botCrash(b); } b.y = g; b.vy = slope * b.v; b.air = 0; } else b.air += dt;
+  const trem = b.y > g ? (b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 19.62 * (b.y - g)))) / 9.81 : 0;
+  if (b.y <= g) { if (b.air > .35) { b.susp = .12; if (b.air > .8 && state === 'run' && Math.random() < .05 * (1.15 - b.skill) * 4) botCrash(b); } b.y = g; b.vy = slope * b.v; b.air = 0; b.style = null; } else { b.air += dt; if (!b.style) botTakeoff(b); }
   b.susp *= Math.max(0, 1 - dt * 5); b.spin -= b.v * dt / .36;
   const target = b.air > .1 ? Math.atan2(b.vy, b.v) * .6 : Math.atan(slope);
   b.pitch = lerp(b.pitch || 0, target, Math.min(1, dt * 6));
-  if (b.air > .3 && !b.sp.atv) b.whip = lerp(b.whip, Math.sin(b.air * 3) * .7 * (b.air < .9 ? 1 : 0), dt * 5); else b.whip *= .9;
+  const wk = clamp(Math.min((b.air - .12) * 3, (trem - .2) * 3), 0, 1); b.tkb = b.style === 'trick' ? clamp(Math.min((b.air - .25) * 4, (trem - .35) * 4), 0, 1) : 0;
+  if (b.air > .05 && !b.sp.atv && (b.style === 'whip' || b.style === 'scrub')) b.whip = lerp(b.whip, b.wd * (b.style === 'scrub' ? .55 : .8) * wk, dt * 6); else b.whip *= .9;
   const V = b.V, p = trackPos(b.s, b.d, V.root.position); p.y = b.y + b.sp.r - b.sp.axY + b.sp.drop / 2;
   V.root.rotation.order = 'YZX'; V.root.rotation.set(-sArr(TR.kap, b.s) * b.v * b.v / 9.81 * .08, trackYaw(b.s), b.pitch - b.sp.rake);
   V.root.rotation.x = clamp(-Math.atan(b.v * b.v * sArr(TR.kap, b.s) / 9.81), -.8, .8) * (b.sp.atv ? .15 : 1);
@@ -1380,9 +1410,14 @@ function botTick(b, dt) {
   { const r = V.root.rotation.x, ar = Math.abs(r); V.legOut = lerp(V.legOut || 0, b.air < .05 && b.v > 3 && b.v < 24 && ar > .25 && !b.crT ? Math.sign(r) * clamp((ar - .25) * 3, 0, 1) : 0, Math.min(1, dt * 6)); V.footDown = lerp(V.footDown || 0, b.v < 1.2 && !b.crT ? 1 : 0, Math.min(1, dt * 5)); }
   if (b.crT > 0) { b.fa = lerp(b.fa || 0, (b.fs || 1) * 1.32, Math.min(1, dt * 2.2)); V.root.rotation.x = b.fa; V.root.position.y -= (b.sp.r - b.sp.axY) * (1 - Math.cos(b.fa)) * .95; } else if (b.fa) { b.fa = lerp(b.fa, 0, Math.min(1, dt * 6)); V.root.rotation.x += b.fa; if (Math.abs(b.fa) < .01) b.fa = 0; }
   V.vis.rotation.x -= (V.footDown || 0) * .13;
-  poseRider(V, 0, .04 + b.susp * .5, b.crT > 0 ? 'fall' : null, b.crT > 0 ? 1 : 0);
+  poseRider(V, b.style === 'scrub' && b.air > .05 ? .5 : 0, .04 + b.susp * .5, b.crT > 0 ? 'fall' : b.tkb > 0 ? b.tk : null, b.crT > 0 ? 1 : b.tkb || 0);
 }
 
+/* rivais no salto: whip, scrub (salto baixo) ou manobra, conforme o estilo de cada um */
+function botTakeoff(b) { const r = Math.random(), big = b.vy > 4; b.wd = Math.random() < .5 ? -1 : 1; b.tkb = 0;
+  if (b.sp.atv || state !== 'run' && state !== 'crash' && state !== 'done') { b.style = 'clean'; return; }
+  if (big && (b.pers === 'voador' ? r < .3 : r < .07)) { b.style = 'trick'; b.tk = ['cancan', 'nacnac', 'heel', 'superman', 'nohander'][Math.floor(Math.random() * 5)]; }
+  else if (b.skill > .86 && r < .45) { b.style = 'scrub'; b.vy *= .8; } else if (r < .7) b.style = 'whip'; else b.style = 'clean'; }
 function botCrash(b) { if (b.crT) return; b.crT = 3 + Math.random() * 2; b.fs = Math.random() < .5 ? -1 : 1; dust(b.V.root.position, 25, 5); yellowAt(b.s, b.d); if (state === 'run') ANN.say('Queda de ' + b.rd.name + '!'); }
 /* bandeira amarela no lugar da queda: o fiscal balança a bandeira e o HUD avisa quem vem atrás */
 const YF = { list: [] };
@@ -1416,7 +1451,7 @@ function boardSet(ph) { if (CNT.m) { scene.remove(CNT.m); CNT.m = null; } if (ph
   const g = new THREE.Group(), tx = ph ? textTex(String(ph), '#ffffff', '#111111', 256, 256) : null, bd = new THREE.Mesh(new THREE.BoxGeometry(.06, .9, .9), ph ? [new THREE.MeshBasicMaterial({ map: tx }), new THREE.MeshBasicMaterial({ map: tx }), M('#111'), M('#111'), M('#111'), M('#111')] : M('#eee', .6)); bd.position.y = 2.1; bd.rotation.y = ph ? 0 : Math.PI / 2;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.7, 6), M('#ccc', .5)); pole.position.y = .85; const man = new THREE.Mesh(new THREE.CylinderGeometry(.22, .2, 1.5, 8), M('#1d4fd1', .8)); man.position.set(0, .75, .45); g.add(bd, pole, man);
   const p = trackPos(6 + 9, TR.W / 2 + .6, new V3()); g.position.set(p.x, height(p.x, p.z), p.z); g.rotation.y = trackYaw(6) + Math.PI; scene.add(g); CNT.m = g; }
-function startGame(md) { podClear(); CHL.id = CHL.pend || null; CHL.pend = null; CHL.v = 0; HS.done = false; HUDP.p = 0; CH.on = md === 'champ'; if (CH.on) { if (!champReady()) return; md = 'race'; }
+function startGame(md) { podClear(); GH.friend = GH.fpend || null; GH.fpend = null; CHL.id = CHL.pend || null; CHL.pend = null; CHL.v = 0; HS.done = false; HUDP.p = 0; CH.on = md === 'champ'; if (CH.on) { if (!champReady()) return; md = 'race'; }
   CAR.on = md === 'career'; if (CAR.on) { const c = career(), nt = TRACKS[c.races % TRACKS.length]; if (save.track !== nt.id || !TD || TD.id !== nt.id) { save.track = nt.id; store(); buildWorld(); } md = 'race'; WK = null; }
   if (md === 'weekend') { WK = { phase: 'quali' }; md = 'quali'; } else if (!(md === 'race' && WK && WK.phase === 'race')) WK = null;
   mode = md; SP = tuned(CAR.on ? ALL.find(x => x.name === career().bike) || curSpec() : curSpec()); RD = myRider(); laps = md === 'quali' ? 2 : +save.laps || 3;
@@ -1429,14 +1464,14 @@ function startGame(md) { podClear(); CHL.id = CHL.pend || null; CHL.pend = null;
   if (WK && WK.phase === 'race') { mine = byCenter[WK.myPos - 1]; const others = byCenter.filter((x, k) => k !== WK.myPos - 1); laneOf = i => lanes[others[i]]; }
   bots.forEach((b, i) => { const ln = laneOf(i); b.s = 6; b.d = b.dT = ln; b.y = trackH(6, ln); b.v = 0; b.lap = 0; b.fin = null; b.pitch = 0; b.wt = 6 + Math.random() * 2; });
   weatherApply(); rutReset(); recStart(); ghostStart(); if (+save.wear === 3) rutPreWear(); placePlayer(6, lanes[mine]); lap = 0; half = false; bestLap = save.best[TD.id + '|' + SP.cat] || null; raceT = 0; lapStart = 0; freePts = 0; freeT = 120; results = null; lastS = 6;
-  state = 'count'; countT = 0; CNT.ph = -1; CNT.boards = md === 'race' || md === 'quali'; CNT.drop = CNT.boards ? 4.9 + Math.random() * 1.8 : 1.6; lastGear = -1; yellowClear(); fallA = 0; bots.forEach(b => { b.crT = 0; b.fa = 0; }); showUI('game'); $('#score').hidden = md !== 'free' && md !== 'open'; $('#hudL').hidden = md === 'free' || md === 'open'; secStart = 0; secIdx = 0; $('#sec').textContent = ''; pl.stalled = false; pl.frpm = 0; pl.heat = 0; pl.hot = false; pl.heatMax = 0; gogReset(); todBike();
+  state = 'count'; countT = 0; CNT.ph = -1; CNT.boards = md === 'race' || md === 'quali'; CNT.drop = CNT.boards ? 4.9 + Math.random() * 1.8 : 1.6; lastGear = -1; yellowClear(); fallA = 0; bots.forEach(b => { b.crT = 0; b.fa = 0; }); showUI('game'); $('#score').hidden = md !== 'free' && md !== 'open'; $('#hudL').hidden = md === 'free' || md === 'open'; secStart = 0; secIdx = 0; $('#sec').textContent = ''; pl.stalled = false; pl.frpm = 0; pl.heat = 0; pl.hot = false; pl.heatMax = 0; pl.dmg = 0; pl.dmgS = Math.random() < .5 ? -1 : 1; if (PV) PV.bend = 0; TUT.on = !!TUT.pend; TUT.pend = false; if (TUT.on) tutStart(); else $('#tut').hidden = true; gogReset(); todBike();
   if (CAR.on && career().rival && bots.some(b => b.rd.name === career().rival)) popTrick(career().rival + ' quer revanche!', 'Seu rival está no gate');
   if (CHL.id) { const C = CHALS.find(x => x.id === CHL.id); if (C.free) freeT = 60; if (C.id === 'hole') laps = 1; popTrick('Desafio: ' + C.name, 'Ouro: ' + C.fmt(C.goals()[0])); }
   if (md === 'quali') big('Classificação', 'A 2ª volta vale o tempo do grid', 2.5);
   world.userData.gate.forEach(g => g.rotation.z = 0); SND.start(SP);
 }
 function crash(why) {
-  if (state !== 'run') return; state = 'crash'; crashT = 0; lostTricks(); shake = .5; dust(pl.pos, 40, 6); big('Caiu!', why); fallS = pl.roll ? Math.sign(pl.roll) : Math.random() < .5 ? -1 : 1; yellowAt(pl.s, pl.d); SND.cheer(-1); ANN.say('Queda de ' + RD.name + '!', 1);
+  if (state !== 'run') return; state = 'crash'; crashT = 0; lostTricks(); shake = .5; dust(pl.pos, 40, 6); big('Caiu!', why); dmgHit(); fallS = pl.roll ? Math.sign(pl.roll) : Math.random() < .5 ? -1 : 1; yellowAt(pl.s, pl.d); SND.cheer(-1); ANN.say('Queda de ' + RD.name + '!', 1);
   const rr = PV.riderRoot; rr.updateMatrixWorld(); const wp = new V3(), wq = new THREE.Quaternion(); rr.getWorldPosition(wp); rr.getWorldQuaternion(wq);
   PV.vis.remove(rr); scene.add(rr); rr.position.copy(wp); rr.quaternion.copy(wq); rr.scale.setScalar(SP.atv ? 1 : SP.scale);
   rag = { o: rr, v: pl.vel.clone().multiplyScalar(.85).add(new V3(0, 3, 0)), w: new V3((Math.random() - .5) * 8, (Math.random() - .5) * 4, -6 - Math.random() * 4) };
@@ -1458,7 +1493,7 @@ function finishQuali() {
 function finishRace() {
   state = 'done'; const all = [{ name: RD.name, bike: SP.name, me: true, t: raceT, prog: laps * TR.L }, ...bots.map(b => ({ name: b.rd.name, bike: b.sp.name, t: b.fin, prog: b.lap * TR.L + b.s, V: b.V }))];
   all.sort((a, b) => (a.t != null && b.t != null) ? a.t - b.t : a.t != null ? -1 : b.t != null ? 1 : b.prog - a.prog);
-  const p = all.findIndex(x => x.me) + 1; PV.lastPos = p; WK = null; $('#bAgain').textContent = 'Correr de novo'; const chMsg = CH.on ? champScore(all) : CAR.on ? careerScore(p, all) : ''; if (CAR.on) $('#bAgain').textContent = 'Voltar para a carreira'; if (p <= 3) SND.cheer(1.5); ANN.say(p === 1 ? RD.name + ' vence a corrida!' : RD.name + ' termina em ' + ORD[p - 1] + ' lugar.', 1); if (CH.on) $('#bAgain').textContent = save.champ.round >= save.champ.tracks.length ? 'Ver o campeonato' : 'Próxima etapa'; podStart(all.slice(0, 3), () => showResults((CH.on ? 'Etapa ' + save.champ.round + ': ' : '') + p + 'º lugar', chMsg || 'Tempo total ' + fmt(raceT) + ' · Melhor volta ' + fmt(bestLapRun), all.map((x, i) => [(i + 1) + 'º', x.name + ' · ' + x.bike, x.t != null ? fmt(x.t) : 'na pista', x.me])));
+  const p = all.findIndex(x => x.me) + 1; PV.lastPos = p; WK = null; $('#bAgain').textContent = 'Correr de novo'; const chMsg = CH.on ? champScore(all) : CAR.on ? careerScore(p, all) : ''; if (CAR.on) $('#bAgain').textContent = 'Voltar para a carreira'; if (p <= 3) { SND.cheer(1.5); achUnlock('pod'); } if (p === 1) { achUnlock('win'); if (+save.tod === 2 && !TD.stadium) achUnlock('night'); } save.stats = save.stats || {}; const tk = save.stats.tracks = save.stats.tracks || []; if (!tk.includes(TD.id)) { tk.push(TD.id); store(); } if (TRACKS.every(t => tk.includes(t.id))) achUnlock('tracks'); if (CH.on && save.champ.round >= save.champ.tracks.length && champTable()[0].me) achUnlock('champ'); if (CAR.on && career().money >= 20000) achUnlock('rich'); ANN.say(p === 1 ? RD.name + ' vence a corrida!' : RD.name + ' termina em ' + ORD[p - 1] + ' lugar.', 1); if (CH.on) $('#bAgain').textContent = save.champ.round >= save.champ.tracks.length ? 'Ver o campeonato' : 'Próxima etapa'; podStart(all.slice(0, 3), () => showResults((CH.on ? 'Etapa ' + save.champ.round + ': ' : '') + p + 'º lugar', chMsg || 'Tempo total ' + fmt(raceT) + ' · Melhor volta ' + fmt(bestLapRun), all.map((x, i) => [(i + 1) + 'º', x.name + ' · ' + x.bike, x.t != null ? fmt(x.t) : 'na pista', x.me])));
 }
 /* ================= Pódio: os 3 primeiros sobem nos degraus, com troféu e confete ================= */
 const POD = { on: false, g: null, t: 0, done: null, who: [] };
@@ -1524,6 +1559,64 @@ function renderChamp() {
   $('#chGo').hidden = done; $('#chGo').textContent = 'Correr a etapa ' + (c.round + 1) + ': ' + (next ? next.name : '');
 }
 $('#chGo').onclick = () => startGame('champ'); $('#chNew').onclick = () => { champNew(); renderChamp(); };
+/* ================= Troféus ================= */
+const ACH = [['tut', '🎓', 'Aluno aplicado', 'Termine o tutorial'], ['hole', '🚀', 'Holeshot', 'Chegue em 1º na primeira curva'], ['pod', '🥉', 'No pódio', 'Termine uma corrida entre os 3 primeiros'], ['win', '🏆', 'Primeira vitória', 'Vença uma corrida'],
+  ['champ', '👑', 'Campeão', 'Ganhe um campeonato'], ['night', '🌙', 'Rei da noite', 'Vença uma corrida à noite'], ['tracks', '🗺️', 'Rodou o mundo', 'Termine corridas em todas as pistas'], ['jumps', '🦅', '100 saltos', 'Aterrisse 100 saltos'],
+  ['trick5k', '🤸', 'Showman', 'Faça 5.000 pontos num freestyle'], ['scrub', '💨', 'Scrub', 'Faça seu primeiro scrub'], ['tear', '🥽', 'Visão limpa', 'Use um tear-off nos óculos'], ['gold', '🥇', 'Ouro', 'Ganhe uma medalha de ouro num desafio'],
+  ['gold4', '💎', 'Perfeito', 'Ouro nos 4 desafios da mesma pista'], ['rich', '💰', 'Rico', 'Junte R$ 20.000 na carreira'], ['crash50', '🤕', 'Casca grossa', 'Caia 50 vezes'], ['friend', '👻', 'Duelo', 'Corra contra o fantasma de um amigo']];
+function achUnlock(id) { save.ach = save.ach || {}; if (save.ach[id]) return; const a = ACH.find(x => x[0] === id); if (!a) return; save.ach[id] = Date.now(); store(); setTimeout(() => { popTrick('Troféu: ' + a[2], a[3]); SND.cheer(.8); }, 900); }
+function st2(k) { save.stats = save.stats || {}; save.stats[k] = (save.stats[k] || 0) + 1; if (k === 'jumps' && save.stats.jumps >= 100) achUnlock('jumps'); if (k === 'crash' && save.stats.crash >= 50) achUnlock('crash50'); if (save.stats[k] % 10 === 0) store(); }
+function renderAch() { const box = $('#achList'), A = save.ach || {}; box.innerHTML = ''; $('#achInfo').textContent = Object.keys(A).length + ' de ' + ACH.length + ' troféus. Saltos: ' + ((save.stats || {}).jumps || 0) + ' · Quedas: ' + ((save.stats || {}).crash || 0);
+  ACH.forEach(([id, ic, nm, ds]) => { const d = document.createElement('div'); d.className = 'ach' + (A[id] ? '' : ' off'); const i = document.createElement('i'); i.textContent = A[id] ? ic : '🔒'; const t = document.createElement('div'), b = document.createElement('b'), sm = document.createElement('small'); b.textContent = nm; sm.textContent = ds; t.append(b, sm); d.append(i, t); box.appendChild(d); }); }
+/* danos: cada queda entorta um pouco a moto; a partir da 2ª o guidão puxa para um lado */
+function dmgHit() { st2('crash'); pl.dmg = (pl.dmg || 0) + 1; if (PV) PV.bend = pl.dmg >= 2 ? pl.dmgS * Math.min(pl.dmg - 1, 3) * .5 : 0;
+  if (pl.dmg === 2) setTimeout(() => popTrick('Guidão torto!', 'A moto puxa para ' + (pl.dmgS > 0 ? 'a direita' : 'a esquerda')), 1500); if (pl.dmg === 4) setTimeout(() => popTrick('Moto bem amassada', 'Na carreira o conserto sai do prêmio'), 1500); }
+/* fantasma online: sua melhor volta vai para o seu perfil, e seus amigos podem correr contra ela */
+async function netSaveGhost(k, g) { if (!NET.api || !NET.prof || !g) return; const d = []; for (let i = 0; i < g.d.length; i += 16) for (let j = 0; j < 8; j++) d.push(+(+g.d[i + j]).toFixed(j ? 1 : 2)); save.netGh = save.netGh || {}; delete save.netGh[k]; save.netGh[k] = { t: g.t, d };
+  const ks = Object.keys(save.netGh); while (ks.length > 3) delete save.netGh[ks.shift()]; store(); try { await NET.api.upd('players/' + NET.me, { ghosts: save.netGh }); } catch (e) { } }
+/* ================= Música do menu: batida eletrônica feita no próprio jogo ================= */
+const MUS = { on: false, t: 0, step: 0, iv: null, g: null };
+function musTick() { const c = SND.c; if (!c || !MUS.g) return; const want = state === 'menu' && +(save.mus ?? 1) && +save.snd; MUS.g.gain.setTargetAtTime(want ? .16 : 0, c.currentTime, .4); if (!want) { MUS.t = 0; return; }
+  if (MUS.t < c.currentTime) MUS.t = c.currentTime + .05; const sp = 60 / 124 / 4, BASS = [40, 40, 52, 40, 43, 43, 55, 43, 36, 36, 48, 36, 38, 38, 50, 45], LEAD = [64, 67, 71, 67, 62, 67, 71, 74, 60, 64, 67, 64, 62, 66, 69, 66];
+  while (MUS.t < c.currentTime + .25) { const st = MUS.step % 64, bar = Math.floor(st / 16) % 4, k = st % 16, t = MUS.t, hz = n => 440 * Math.pow(2, (n - 69) / 12);
+    const note = (f, d, type, v, lp) => { const o = c.createOscillator(), g = c.createGain(), fl = c.createBiquadFilter(); o.type = type; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = lp; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(fl); fl.connect(g); g.connect(MUS.g); o.start(t); o.stop(t + d + .02); };
+    if (k % 4 === 0) { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + .12); g.gain.setValueAtTime(.9, t); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(g); g.connect(MUS.g); o.start(t); o.stop(t + .2); }
+    if (k % 2 === 1) note(9000, .03, 'square', .05, 12000);
+    if (k % 4 === 2) note(hz(BASS[bar * 4 + (k >> 2)]), sp * 1.8, 'sawtooth', .35, 700);
+    if (k % 2 === 0 && bar !== 3) note(hz(LEAD[(bar * 4 + (k >> 2)) % 16] + (k % 4 ? 12 : 0)), sp * 1.5, 'square', .07, 2600);
+    MUS.t += sp; MUS.step++; } }
+addEventListener('pointerdown', () => { if (MUS.iv) return; SND.init(); if (!SND.c) return; if (SND.c.state === 'suspended') SND.c.resume(); MUS.g = SND.c.createGain(); MUS.g.gain.value = 0; MUS.g.connect(SND.m); MUS.iv = setInterval(musTick, 90); });
+/* ================= Modo foto ================= */
+const PH = { yaw: 0, pit: .25, dist: 5, f: 0, drag: null }, PHF = [['normal', ''], ['preto e branco', 'grayscale(1) contrast(1.1)'], ['sépia', 'sepia(.85)'], ['vívido', 'saturate(1.7) contrast(1.1)'], ['cinema', 'contrast(1.3) brightness(.92) saturate(.85)']];
+function photoStart() { state = 'photo'; $('#tut').style.visibility = 'hidden'; $('#pause').hidden = true; $('#hud').hidden = true; $('#touch').hidden = true; $('#pbtn').hidden = true; $('#gog').hidden = true; $('#visor').hidden = true; $('#photoBar').hidden = false; PH.yaw = pl.yaw + Math.PI * .8; PH.dist = 4.5 * (SP.atv ? 1 : SP.scale) + 1; }
+function photoExit() { $('#tut').style.visibility = ''; renderer.domElement.style.filter = ''; PH.f = 0; $('#phF').textContent = 'Filtro: normal'; $('#photoBar').hidden = true; showUI('game'); state = 'pause'; $('#pause').hidden = false; }
+function photoTick() { const p = PV.root.position; camera.position.set(p.x + Math.cos(PH.yaw) * Math.cos(PH.pit) * PH.dist, p.y + .5 + Math.sin(PH.pit) * PH.dist, p.z - Math.sin(PH.yaw) * Math.cos(PH.pit) * PH.dist); camera.lookAt(p.x, p.y + .5, p.z); camera.fov = 50; camera.updateProjectionMatrix(); }
+renderer.domElement.addEventListener('pointerdown', e => { if (state === 'photo') PH.drag = [e.clientX, e.clientY]; });
+addEventListener('pointermove', e => { if (state !== 'photo' || !PH.drag) return; PH.yaw -= (e.clientX - PH.drag[0]) * .008; PH.pit = clamp(PH.pit + (e.clientY - PH.drag[1]) * .006, -.05, 1.4); PH.drag = [e.clientX, e.clientY]; });
+addEventListener('pointerup', () => { PH.drag = null; });
+addEventListener('wheel', e => { if (state === 'photo') PH.dist = clamp(PH.dist * (e.deltaY > 0 ? 1.1 : .9), 1.5, 30); }, { passive: true });
+$('#phZin').onclick = () => { PH.dist = clamp(PH.dist * .8, 1.5, 30); }; $('#phZout').onclick = () => { PH.dist = clamp(PH.dist * 1.25, 1.5, 30); };
+$('#phF').onclick = () => { PH.f = (PH.f + 1) % PHF.length; renderer.domElement.style.filter = PHF[PH.f][1]; $('#phF').textContent = 'Filtro: ' + PHF[PH.f][0]; };
+$('#phSave').onclick = () => { photoTick(); renderFrame(performance.now() / 1000); const src = renderer.domElement, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.filter = PHF[PH.f][1] || 'none'; g.drawImage(src, 0, 0); g.filter = 'none';
+  g.font = '400 ' + Math.round(c.height * .045) + 'px "Racing Sans One", sans-serif'; g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'right'; g.fillText('Fantasy MX', c.width * .97, c.height * .95);
+  c.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'fantasy-mx-foto.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); popTrick('Foto salva!', ''); }, 'image/png'); };
+$('#phExit').onclick = photoExit; $('#bPhoto').onclick = photoStart;
+/* ================= Tutorial: pista-escola passo a passo ================= */
+const TUT = { on: false, pend: false, i: 0, ev: {}, t: 0, base: 0 };
+const TSTEP = [
+  ['Acelere', 'Segure W (ou o botão Acelera) até passar de 30 km/h.', () => pl.vel.length() * 3.6 > 30],
+  ['Freie', 'Segure S e Espaço (ou o botão Freio) até a moto quase parar.', () => pl.vel.length() * 3.6 < 6],
+  ['Faça uma curva', 'Acelere e incline com A / D (ou o círculo da esquerda). Quanto mais rápido, mais a moto deita.', () => Math.abs(pl.roll) > .45 && pl.vel.length() > 5],
+  ['Pule um salto', 'Siga a pista e passe por um salto acelerando. Aterrisse com as duas rodas.', () => TUT.ev.land],
+  ['Pré-carga', 'Antes de um salto, segure F (ou Pré-carga) e solte bem na boca da rampa.', () => TUT.ev.pre],
+  ['Scrub', 'Logo depois de sair da rampa: A ou D (whip) + ↑ (corpo para frente).', () => TUT.ev.scrub],
+  ['Manobra', 'No ar, segure J (ou um botão de manobra) e solte antes de cair. Whip também vale.', () => TUT.ev.trick],
+  ['Limpe os óculos', 'Sujamos sua tela de lama. Aperte T (ou o botão Óculos).', () => TUT.ev.tear]];
+function tutStart() { TUT.i = 0; TUT.ev = {}; TUT.t = 0; tutShow(); }
+function tutShow() { const s = TSTEP[TUT.i], e = $('#tut'); e.hidden = false; e.innerHTML = ''; const b = document.createElement('b'), sm = document.createElement('small'); b.textContent = (TUT.i + 1) + '/' + TSTEP.length + ' · ' + s[0]; sm.textContent = s[1]; e.append(b, sm); if (TUT.i === 7) { for (let k = 0; k < 25; k++) gogSplat(); GOG.dirt = .4; GOG.left = Math.max(GOG.left, 1); } }
+function tutTick(dt) { if (!TUT.on || state !== 'run') return; TUT.t += dt; if (TUT.t < .6 || !TSTEP[TUT.i][2]()) return; TUT.t = 0; SND.cheer(.6); popTrick('Muito bem!', TSTEP[TUT.i][0] + ' ✓'); TUT.i++;
+  if (TUT.i >= TSTEP.length) { TUT.on = false; $('#tut').hidden = true; achUnlock('tut'); state = 'done'; showResults('Tutorial completo!', 'Agora você sabe o básico. Que tal uma corrida rápida ou os desafios?', []); return; } if (TUT.i === 3 || TUT.i === 4 || TUT.i === 5 || TUT.i === 6) TUT.ev = {}; tutShow(); }
+$('#bTut').onclick = () => { TUT.pend = true; startGame('practice'); };
 /* ================= Locutor: voz do próprio aparelho (síntese de fala em português) ================= */
 const ORD = ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'sétimo', 'oitavo', 'nono', 'décimo', 'décimo primeiro', 'décimo segundo'];
 const HS = { done: false }, HUDP = { p: 0, t: 0 };
@@ -1540,7 +1633,7 @@ function gogSplat() { const g = GOG.g, c = g.canvas, x = Math.random() * c.width
 function gogTick(dt) { if (!GOG.g) return; if (GOG.cam !== +save.cam) { GOG.cam = +save.cam; $('#gog').style.opacity = GOG.cam === 2 ? .92 : .5; } if (state !== 'run' || TD.snow) return; let r = 0; const vf = Math.abs(pl.vel.dot(flatF));
   for (const b of bots) { let ds = b.s - pl.s; if (ds < -TR.L / 2) ds += TR.L; if (ds > 0 && ds < 12 && Math.abs(b.d - pl.d) < 2.5 && b.v > 8 && b.air < .05) r += (12 - ds) / 12 * .09; }
   if (WET.on || TD.id === 'pantano') r += Math.min(vf, 20) * .0012; GOG.acc += r * dt; while (GOG.acc > .015) { GOG.acc -= .015; GOG.dirt = Math.min(1, GOG.dirt + .015); gogSplat(); } }
-function tearOff() { if (!['run', 'count', 'crash'].includes(state) || !GOG.g || GOG.left <= 0 || GOG.dirt < .01) return; GOG.left--; GOG.dirt = 0; GOG.g.clearRect(0, 0, GOG.g.canvas.width, GOG.g.canvas.height); $('#tTear').textContent = 'Óculos (' + GOG.left + ')'; popTrick('Tear-off!', GOG.left + ' películas restantes'); }
+function tearOff() { if (!['run', 'count', 'crash'].includes(state) || !GOG.g || GOG.left <= 0 || GOG.dirt < .01) return; GOG.left--; GOG.dirt = 0; GOG.g.clearRect(0, 0, GOG.g.canvas.width, GOG.g.canvas.height); $('#tTear').textContent = 'Óculos (' + GOG.left + ')'; popTrick('Tear-off!', GOG.left + ' películas restantes'); achUnlock('tear'); TUT.ev.tear = 1; }
 $('#tTear').addEventListener('pointerdown', e => { e.preventDefault(); tearOff(); });
 addEventListener('keydown', e => { if (e.code === 'KeyT') tearOff(); });
 /* hora do dia: entardecer (sol baixo e laranja) e noite (luar e farol na moto) */
@@ -1563,7 +1656,7 @@ const CHALS = [
   { id: 'pts', name: 'Show de manobras', mode: 'free', free: true, desc: 'Em 1 minuto, faça pontos de freestyle.', goals: () => [5000, 3000, 1500], fmt: v => Math.round(v).toLocaleString('pt-BR') + ' pts' }];
 function startChal(id) { CHL.pend = id; startGame(CHALS.find(c => c.id === id).mode); }
 function chalEnd(v) { if (state === 'done' || !CHL.id) return; const C = CHALS.find(c => c.id === CHL.id), g = C.goals(); let m = 0; if (v != null && v > 0) for (let i = 0; i < 3; i++) if (C.low ? v <= g[i] : v >= g[i]) { m = 3 - i; break; }
-  state = 'done'; save.medals = save.medals || {}; const k = C.id + '|' + TD.id, old = save.medals[k] || 0; if (m > old) { save.medals[k] = m; store(); } if (m) SND.cheer(1.4); ANN.say(m ? 'Medalha de ' + MEDAL[m].toLowerCase() + '!' : 'Não foi dessa vez.', 1); PV.lastPos = m ? 4 - m : 9;
+  state = 'done'; save.medals = save.medals || {}; const k = C.id + '|' + TD.id, old = save.medals[k] || 0; if (m > old) { save.medals[k] = m; store(); } if (m === 3) { achUnlock('gold'); if (CHALS.every(c => save.medals[c.id + '|' + TD.id] === 3)) achUnlock('gold4'); } if (m) SND.cheer(1.4); ANN.say(m ? 'Medalha de ' + MEDAL[m].toLowerCase() + '!' : 'Não foi dessa vez.', 1); PV.lastPos = m ? 4 - m : 9;
   showResults((m ? 'Medalha de ' + MEDAL[m].toLowerCase() : 'Sem medalha') + ' · ' + C.name, 'Seu resultado: ' + (v != null && v > 0 ? C.fmt(v) : '—') + (m > old ? ' · Novo recorde de medalha nesta pista!' : '') + ' · ' + TD.name, g.map((x, i) => [MEDAL[3 - i], C.fmt(x), '', 3 - i === m]));
   $('#bAgain').textContent = 'Tentar de novo'; }
 function renderChal() { const t = curTrackDef(), box = $('#chalList'); box.innerHTML = ''; $('#chalInfo').textContent = 'Pista: ' + t.name + ' (troque em Pistas). Ganhe ouro, prata ou bronze em cada pista.';
@@ -1574,10 +1667,10 @@ const CAR = { on: false }, PRIZE = [1500, 1100, 900, 700, 550, 450, 350, 300, 25
 const SPONS = [{ id: 'terra', name: 'Terra Firme Pneus', bonus: .2, need: c => c.pods >= 1, txt: '1 pódio' }, { id: 'lama', name: 'Lama Suspensões', bonus: .35, need: c => c.pods >= 3, txt: '3 pódios' }, { id: 'brap', name: 'Brap Energia', bonus: .5, need: c => c.wins >= 2, txt: '2 vitórias' }, { id: 'fantasy', name: 'Fantasy Studio Racing', bonus: .8, need: c => c.wins >= 5, txt: '5 vitórias' }];
 const priceOf = sp => Math.max(500, Math.round(((sp.hp || 20) * 95 + (sp.mass || 90) * 4) / 50) * 50), money = v => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
 function career() { if (!save.career) { const st = ALL.filter(x => x.cat === 'cross').sort((a, b) => priceOf(a) - priceOf(b))[0] || ALL[0]; save.career = { money: 0, owned: [st.name], bike: st.name, races: 0, wins: 0, pods: 0, sponsor: null }; store(); } return save.career; }
-function careerScore(p, all) { const c = career(), mt = (pl.heatMax || 0) > .5 ? Math.round(pl.heatMax * pl.heatMax * 400 / 10) * 10 : 0, sp = SPONS.find(x => x.id === c.sponsor), before = SPONS.filter(x => x.need(c)).length, pr = Math.round((PRIZE[p - 1] || 100) * (1 + (sp ? sp.bonus : 0)) * (laps / 3) / 10) * 10;
+function careerScore(p, all) { const c = career(), mt = ((pl.heatMax || 0) > .5 ? Math.round(pl.heatMax * pl.heatMax * 400 / 10) * 10 : 0) + (pl.dmg || 0) * 150, sp = SPONS.find(x => x.id === c.sponsor), before = SPONS.filter(x => x.need(c)).length, pr = Math.round((PRIZE[p - 1] || 100) * (1 + (sp ? sp.bonus : 0)) * (laps / 3) / 10) * 10;
   const mi = all.findIndex(x => x.me), rv = all[mi > 0 ? mi - 1 : 1]; if (rv && !rv.me) { c.rival = rv.name; c.rivalN = (c.rival === rv.name ? (c.rivalN || 0) : 0) + 1; }
   c.money = Math.max(0, c.money + pr - mt); c.races++; if (p === 1) c.wins++; if (p <= 3) c.pods++; const nw = SPONS.filter(x => x.need(c)); store();
-  return 'Prêmio: ' + money(pr) + (sp ? ' (com ' + sp.name + ')' : '') + (mt ? ' · Manutenção do motor: -' + money(mt) : '') + ' · Saldo: ' + money(c.money) + (c.rival ? ' · Rival: ' + c.rival : '') + (nw.length > before ? ' · Novo patrocinador liberado: ' + nw[nw.length - 1].name + '!' : ''); }
+  return 'Prêmio: ' + money(pr) + (sp ? ' (com ' + sp.name + ')' : '') + (mt ? ' · Manutenção da moto: -' + money(mt) : '') + ' · Saldo: ' + money(c.money) + (c.rival ? ' · Rival: ' + c.rival : '') + (nw.length > before ? ' · Novo patrocinador liberado: ' + nw[nw.length - 1].name + '!' : ''); }
 function renderCareer() { const c = career(), sp = SPONS.find(x => x.id === c.sponsor), nt = TRACKS[c.races % TRACKS.length];
   $('#caInfo').textContent = 'Saldo: ' + money(c.money) + ' · Corridas: ' + c.races + ' · Vitórias: ' + c.wins + ' · Pódios: ' + c.pods + '. Cada corrida é numa pista diferente; o prêmio depende da posição.';
   $('#caBike').textContent = 'Sua moto: ' + c.bike + ' · Patrocínio: ' + (sp ? sp.name + ' (+' + Math.round(sp.bonus * 100) + '% nos prêmios)' : 'nenhum ainda'); $('#caGo').textContent = 'Correr a próxima: ' + nt.name; if (c.rival) { const rr = RIDERS.find(x => x.name === c.rival); $('#caBike').textContent += ' · Seu rival: ' + c.rival + (rr && PERS[rr.id] ? ' (' + PERS[rr.id][0] + ')' : ''); }
@@ -1590,14 +1683,16 @@ $('#caGo').onclick = () => startGame('career');
 /* ================= Visual: número e cores escolhidas pelo jogador ================= */
 const hex6 = c => c && c.length === 4 ? '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : c || '#ffffff';
 function renderLook() { const r = curRider(), sp = curSpec(), br = BRANDS.find(b => b.id === sp.brand.id) || sp.brand, L = save.look || {}, def = { bike: br.col, bike2: br.sec, helmet: r.helmet, acc2: r.acc2 || r.helmet, jersey: r.jersey, pants: r.pants || r.jersey, glove: r.glove || r.acc };
-  $$('[data-lk]').forEach(i => { i.value = hex6(L[i.dataset.lk] || def[i.dataset.lk]); }); $('#lkNum').value = L.num || r.num; }
+  $$('[data-lk]').forEach(i => { i.value = hex6(L[i.dataset.lk] || def[i.dataset.lk]); }); $('#lkNum').value = L.num || r.num; $('#lkStyle').value = L.style || ''; $('#lkSpon').value = L.spons || ''; }
 $$('[data-lk]').forEach(i => i.addEventListener('change', () => { save.look = save.look || {}; save.look[i.dataset.lk] = i.value; store(); previewVehicle(); }));
 $('#lkNum').addEventListener('change', e => { save.look = save.look || {}; save.look.num = clamp(Math.round(+e.target.value) || 0, 0, 999); store(); previewVehicle(); });
+$('#lkStyle').addEventListener('change', e => { save.look = save.look || {}; save.look.style = e.target.value; store(); previewVehicle(); });
+$('#lkSpon').addEventListener('change', e => { save.look = save.look || {}; save.look.spons = e.target.value.trim().slice(0, 12); store(); previewVehicle(); });
 $('#lkReset').onclick = () => { save.look = {}; store(); renderLook(); previewVehicle(); };
 /* ================= Fantasma: sua melhor volta em cada pista, moto transparente correndo junto ================= */
 const GH = { rec: [], rt: 0, V: null, data: null };
 const ghostKey = () => TD.id + '|' + SP.cat;
-function ghostStart() { ghostClear(); GH.rec = []; GH.rt = 0; const on = +(save.ghost ?? 1); if (!on || (on === 1 && mode !== 'practice' && mode !== 'quali')) return;
+function ghostStart() { ghostClear(); GH.rec = []; GH.rt = 0; if (GH.friend) { GH.data = GH.friend; GH.V = buildVehicle(SP, RD, true); GH.V.root.visible = false; scene.add(GH.V.root); popTrick('Fantasma de ' + GH.friend.name, 'Volta de ' + fmt(GH.friend.t)); return; } const on = +(save.ghost ?? 1); if (!on || (on === 1 && mode !== 'practice' && mode !== 'quali')) return;
   const g = (save.ghosts || {})[ghostKey()]; if (!g || !g.d || g.d.length < 70) return; GH.data = g; GH.V = buildVehicle(SP, RD, true); GH.V.root.visible = false; scene.add(GH.V.root); }
 function ghostClear() { if (GH.V) scene.remove(GH.V.root); GH.V = null; GH.data = null; }
 function ghostTick(dt) {
@@ -1611,6 +1706,7 @@ function ghostLap(lt) {
   const rec = GH.rec; GH.rec = []; if (rec.length < 8 * 70) return; save.ghosts = save.ghosts || {}; const k = ghostKey(), old = save.ghosts[k];
   if (old && old.t <= lt) { popTrick('Fantasma', (lt - old.t >= 0 ? '+' : '') + (lt - old.t).toFixed(2) + ' s'); return; }
   save.ghosts[k] = { t: +lt.toFixed(3), d: rec }; const keys = Object.keys(save.ghosts); while (keys.length > 6) delete save.ghosts[keys.shift()]; store();
+  netSaveGhost(k, save.ghosts[k]); if (GH.friend) return;
   if (GH.V) { GH.data = save.ghosts[k]; } else if (+(save.ghost ?? 1) === 2 || (+(save.ghost ?? 1) === 1 && (mode === 'practice' || mode === 'quali'))) { GH.data = save.ghosts[k]; GH.V = buildVehicle(SP, RD, true); scene.add(GH.V.root); }
 }
 /* ================= Replay: grava a corrida e mostra depois com câmeras de TV ================= */
@@ -1785,6 +1881,7 @@ function readInput(dt) {
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
   if (gp) { const ax = gp.axes, bt = i => gp.buttons[i] && gp.buttons[i].value > .3; if (Math.abs(ax[0]) > .15) steer += ax[0]; if (Math.abs(ax[1]) > .15) lean -= ax[1]; gas = Math.max(gas, gp.buttons[7] ? gp.buttons[7].value : 0); brk = Math.max(brk, gp.buttons[6] ? gp.buttons[6].value : 0); brkF = Math.max(brkF, gp.buttons[6] ? gp.buttons[6].value : 0); if (Math.abs(ax[2] || 0) > .15) lat += ax[2]; if (bt(10)) clu = 1;
     const map = [[0, 'cancan'], [1, 'superman'], [2, 'nacnac'], [3, 'heel'], [4, 'nohander'], [5, 'cliff']]; for (const [i, t] of map) if (bt(i)) tk = t; if (bt(9) && !padTrick) { padTrick = 1; togglePause(); } if (!bt(9)) padTrick = null; }
+  if (pl.dmg >= 2 && state === 'run') steer += .05 * Math.min(pl.dmg - 1, 3) * pl.dmgS;
   pl.pre = K.KeyF || TK.pre || (gp && gp.buttons[11] && gp.buttons[11].pressed) ? 1 : 0;
   trick.held = tk; pl.thr += (gas - pl.thr) * Math.min(1, dt * 8); pl.brkR = brk; pl.brkF = brkF; pl.steer += (clamp(steer, -1, 1) - pl.steer) * Math.min(1, dt * 7); pl.lean += (clamp(lean, -1, 1) - pl.lean) * Math.min(1, dt * 7); pl.lat += (clamp(lat, -1, 1) - pl.lat) * Math.min(1, dt * 6); pl.clutch += (clu - pl.clutch) * Math.min(1, dt * (clu > pl.clutch ? 18 : 6));
 }
@@ -1805,7 +1902,11 @@ function updCamera(dt) {
 let mapBase = null; const mapc = $('#mapc'), mx = mapc.getContext('2d');
 function drawMapBase() { const c = document.createElement('canvas'); c.width = c.height = 260; const g = c.getContext('2d'), sx = (TR.maxX - TR.minX), sz = (TR.maxZ - TR.minZ), sc = 220 / Math.max(sx, sz); TR.mapT = (x, z) => [20 + (x - TR.minX) * sc + (220 - sx * sc) / 2, 20 + (z - TR.minZ) * sc + (220 - sz * sc) / 2];
   g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = 'rgba(255,255,255,.85)'; g.beginPath(); for (let i = 0; i <= TR.N; i += 4) { const [x, y] = TR.mapT(TR.px[i % TR.N], TR.pz[i % TR.N]); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.stroke(); const [fx, fy] = TR.mapT(TR.px[0], TR.pz[0]); g.fillStyle = '#e9a750'; g.fillRect(fx - 5, fy - 5, 10, 10); mapBase = c; }
-function drawMap() { mx.clearRect(0, 0, 260, 260); if (!mapBase) return; mx.drawImage(mapBase, 0, 0); bots.forEach(b => { const p = b.V.root.position, [x, y] = TR.mapT(p.x, p.z); mx.fillStyle = b.rd.jersey; mx.beginPath(); mx.arc(x, y, 7, 0, 7); mx.fill(); }); const [x, y] = TR.mapT(pl.pos.x, pl.pos.z); mx.fillStyle = '#e9a750'; mx.strokeStyle = '#111'; mx.lineWidth = 3; mx.beginPath(); mx.arc(x, y, 10, 0, 7); mx.fill(); mx.stroke(); }
+function drawMap() { mx.clearRect(0, 0, 260, 260); if (!mapBase) return; mx.drawImage(mapBase, 0, 0);
+  if (!TR.secPts) TR.secPts = [0, 1, 2].map(k => { const s0 = TR.L * k / 3, a = trackPos(s0, -7, new V3()), b2 = trackPos(s0, 7, new V3()); return [TR.mapT(a.x, a.z), TR.mapT(b2.x, b2.z), k]; });
+  TR.secPts.forEach(([a, b2, k]) => { mx.strokeStyle = k ? '#ffffff' : '#e9a750'; mx.lineWidth = k ? 3 : 5; mx.beginPath(); mx.moveTo(a[0], a[1]); mx.lineTo(b2[0], b2[1]); mx.stroke(); });
+  YF.list.forEach(f => { if (!f.on) return; const [x, y] = TR.mapT(f.g.position.x, f.g.position.z); mx.fillStyle = '#ffd200'; mx.strokeStyle = '#111'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(x, y - 12); mx.lineTo(x + 10, y + 6); mx.lineTo(x - 10, y + 6); mx.closePath(); mx.fill(); mx.stroke(); });
+  bots.forEach(b => { const p = b.V.root.position, [x, y] = TR.mapT(p.x, p.z); mx.fillStyle = b.rd.jersey; mx.beginPath(); mx.arc(x, y, 7, 0, 7); mx.fill(); if (b.crT) { mx.strokeStyle = '#ffd200'; mx.lineWidth = 3; mx.stroke(); } }); const [x, y] = TR.mapT(pl.pos.x, pl.pos.z); mx.fillStyle = '#e9a750'; mx.strokeStyle = '#111'; mx.lineWidth = 3; mx.beginPath(); mx.arc(x, y, 10, 0, 7); mx.fill(); mx.stroke(); }
 let hudT = 0;
 function updHud() {
   const vf = Math.abs(pl.vel.dot(flatF)), kmh = Math.round(pl.vel.length() * 3.6); $('#spd').firstChild.textContent = kmh;
@@ -1822,10 +1923,10 @@ function updHud() {
 }
 
 /* ================= Menus ================= */
-const panels = ['main', 'garage', 'riders', 'tracks', 'options', 'help', 'friends', 'credits', 'champ', 'career', 'look', 'chal'];
+const panels = ['main', 'garage', 'riders', 'tracks', 'options', 'help', 'friends', 'credits', 'champ', 'career', 'look', 'chal', 'ach'];
 function showUI(which) { $('#tClu').hidden = +save.clutch !== 1 || curSpec().ev; panels.forEach(p => $('#' + p).hidden = p !== which); const g = which === 'game'; $('#hud').hidden = !g; $('#pbtn').hidden = !g; $('#touch').hidden = !(g && (matchMedia('(pointer: coarse)').matches || touched)); $('#results').hidden = true; $('#pause').hidden = true; $('#gog').hidden = !g; if (!g) $('#visor').hidden = true; if (which === 'main') refreshSummary(); }
 let touched = false; addEventListener('touchstart', () => { touched = true; }, { passive: true });
-$$('[data-go]').forEach(b => b.addEventListener('click', () => { showUI(b.dataset.go); if (b.dataset.go === 'garage') renderGarage(); if (b.dataset.go === 'riders') renderRiders(); if (b.dataset.go === 'tracks') renderTracks(); if (b.dataset.go === 'friends') renderFriends(); if (b.dataset.go === 'credits') renderCredits(); if (b.dataset.go === 'champ') renderChamp(); if (b.dataset.go === 'career') renderCareer(); if (b.dataset.go === 'look') renderLook(); if (b.dataset.go === 'chal') renderChal(); }));
+$$('[data-go]').forEach(b => b.addEventListener('click', () => { showUI(b.dataset.go); if (b.dataset.go === 'garage') renderGarage(); if (b.dataset.go === 'riders') renderRiders(); if (b.dataset.go === 'tracks') renderTracks(); if (b.dataset.go === 'friends') renderFriends(); if (b.dataset.go === 'credits') renderCredits(); if (b.dataset.go === 'champ') renderChamp(); if (b.dataset.go === 'career') renderCareer(); if (b.dataset.go === 'look') renderLook(); if (b.dataset.go === 'chal') renderChal(); if (b.dataset.go === 'ach') renderAch(); }));
 $$('[data-mode]').forEach(b => b.addEventListener('click', () => startGame(b.dataset.mode)));
 function refreshSummary() { $('#sPlayer').textContent = NET.prof && NET.prof.name ? NET.prof.name : 'sem nome ainda'; const sp = curSpec(); $('#sMoto').textContent = sp.name + ' · ' + CATS[sp.cat]; $('#sRider').textContent = curRider().name; $('#sTrack').textContent = curTrackDef().name; }
 let gBrand = null, gCat = 'all';
@@ -1867,14 +1968,15 @@ function renderTracks() { const box2 = $('#tlist'); box2.innerHTML = ''; TRACKS.
 function previewVehicle() { SP = tuned(curSpec()); RD = myRider(); if (PV) scene.remove(PV.root); PV = buildVehicle(SP, RD); scene.add(PV.root); attachXbot(PV); bots.forEach(b => scene.remove(b.V.root)); bots = []; placePlayer(6, 0); applyPose(0); todBike(); }
 $('#oGh').value = save.ghost ?? 1; $('#oGh').onchange = e => { save.ghost = +e.target.value; store(); };
 $('#oWx').value = save.wx || 0; $('#oWx').onchange = e => { save.wx = +e.target.value; store(); weatherApply(); };
+$('#oMus').value = save.mus ?? 1; $('#oMus').onchange = e => { save.mus = +e.target.value; store(); };
 $('#oTod').value = save.tod || 0; $('#oTod').onchange = e => { save.tod = +e.target.value; store(); weatherApply(); }; $('#oAnn').value = save.ann ?? 1; $('#oAnn').onchange = e => { save.ann = +e.target.value; store(); };
 $('#oWear').value = save.wear ?? 1; $('#oWear').onchange = e => { save.wear = +e.target.value; store(); };
 $('#oQ').value = save.q; $('#oCam').value = save.cam; $('#oLaps').value = save.laps; $('#oBots').value = save.bots; $('#oSnd').value = save.snd; $('#oMan').value = save.manual || 0; $('#oClu').value = save.clutch || 0; $('#oClu').onchange = e => { save.clutch = +e.target.value; store(); }; $('#oPost').value = save.post ?? 1; $('#oPost').onchange = e => { save.post = +e.target.value; store(); }; $('#oMan').onchange = e => { save.manual = +e.target.value; store(); };
 $('#oQ').onchange = e => { save.q = e.target.value; store(); resize(); buildWorld(); previewVehicle(); if (save.q !== 'low') { loadNature().then(() => natApply()); loadXbot().then(g => { if (g && PV && state === 'menu') attachXbot(PV); }); loadBikeModel().then(g => { if (g && PV && state === 'menu') attachBike(PV); }); } };
 $('#oCam').onchange = e => { save.cam = +e.target.value; store(); }; $('#oLaps').onchange = e => { save.laps = +e.target.value; store(); }; $('#oBots').onchange = e => { save.bots = +e.target.value; store(); }; $('#oSnd').onchange = e => { save.snd = +e.target.value; store(); SND.vol(); };
-let pausedFrom = null; function togglePause() { if (state === 'pause') { state = pausedFrom; $('#pause').hidden = true; last = performance.now(); } else if (['run', 'count', 'crash'].includes(state)) { pausedFrom = state; state = 'pause'; $('#pause').hidden = false; SND.update(1500, 0, 0, false); } }
+let pausedFrom = null; function togglePause() { if (state === 'photo') return photoExit(); if (state === 'pause') { state = pausedFrom; $('#pause').hidden = true; last = performance.now(); } else if (['run', 'count', 'crash'].includes(state)) { pausedFrom = state; state = 'pause'; $('#pause').hidden = false; SND.update(1500, 0, 0, false); } }
 $('#pbtn').onclick = togglePause; $('#bResume').onclick = togglePause; $('#bRestart').onclick = () => CHL.id ? startChal(CHL.id) : startGame(CH.on ? 'champ' : CAR.on ? 'career' : mode); $('#bQuit').onclick = toMenu; $('#bAgain').onclick = () => { if (CHL.id) { startChal(CHL.id); return; } if (CAR.on) { toMenu(); showUI('career'); renderCareer(); return; } if (CH.on) { toMenu(); showUI('champ'); renderChamp(); return; } startGame(WK && WK.phase === 'race' ? 'race' : mode === 'quali' ? 'weekend' : mode); }; $('#bMenu').onclick = toMenu; $('#bReplay').onclick = startReplay; $('#rpExit').onclick = endReplay; $('#rpCamB').onclick = () => { RP.mode = (RP.mode + 1) % 3; RP.camS = null; RP.snap = true; $('#rpCam').textContent = ['Câmera de TV', 'Câmera atrás', 'Helicóptero'][RP.mode]; };
-function toMenu() { podClear(); CHL.id = null; if (PV && PV.headM) PV.headM.visible = true; boardSet(-1); if (TR) yellowClear(); ghostClear(); $('#rpBar').hidden = true; state = 'menu'; SND.update(1500, 0, 0, false); if (rag) { scene.remove(rag.o); rag = null; } previewVehicle(); showUI('main'); camInit = false; }
+function toMenu() { podClear(); TUT.on = false; $('#tut').hidden = true; GH.friend = null; CHL.id = null; if (PV && PV.headM) PV.headM.visible = true; boardSet(-1); if (TR) yellowClear(); ghostClear(); $('#rpBar').hidden = true; state = 'menu'; SND.update(1500, 0, 0, false); if (rag) { scene.remove(rag.o); rag = null; } previewVehicle(); showUI('main'); camInit = false; }
 
 /* ================= Jogadores: nome único e amigos ================= */
 /* GitHub: para ligar amigos fora do Claude, cole aqui a configuração do seu projeto Firebase, por exemplo:
@@ -1960,6 +2062,7 @@ function renderFriends() {
     else if (kind === 'out') { sm.textContent = 'esperando aceitar'; btn('Cancelar', () => NET.api.del('amizades/' + l.id).catch(() => { })); }
     else { const bests = p.best ? Object.keys(p.best).filter(k => k.startsWith(TD.id + '|')).map(k => p.best[k]) : [], fr = p.free && p.free[TD.id]; const seen = p.seen ? Math.round((Date.now() - p.seen) / 86400000) : null;
       sm.textContent = TD.name + ': ' + (bests.length ? 'melhor volta ' + fmt(Math.min(...bests)) : 'sem volta ainda') + (fr ? ' · freestyle ' + fr.toLocaleString('pt-BR') + ' pts' : '') + (seen != null ? ' · ' + (seen < 1 ? 'jogou hoje' : 'jogou há ' + seen + (seen > 1 ? ' dias' : ' dia')) : '');
+      const gk = p.ghosts && Object.keys(p.ghosts).find(k => k.split('|')[0] === TD.id); if (gk) btn('Correr contra o fantasma', () => { GH.fpend = Object.assign({ name: p.name || 'Amigo' }, p.ghosts[gk]); startGame('practice'); }, 1);
       btn('Remover', () => NET.api.del('amizades/' + l.id).catch(() => { })); }
     d.append(b, sm, acts); return d; };
   const rq = $('#reqList'), fl = $('#frList'); rq.innerHTML = ''; fl.innerHTML = '';
@@ -2083,6 +2186,7 @@ function frame(now) {
     orbit += dt * .25; const p = PV.root.position, r = 4.2 * (SP.atv ? 1 : SP.scale) + 1; camera.position.set(p.x + Math.cos(orbit) * r, p.y + 1.3, p.z + Math.sin(orbit) * r); camera.lookAt(p.x, p.y + .2, p.z); camera.fov = 50; camera.updateProjectionMatrix();
     const narrow = innerWidth < 700; camera.setViewOffset(innerWidth, innerHeight, narrow ? 0 : -Math.min(230, innerWidth * .22), narrow ? innerHeight * .28 : 0, innerWidth, innerHeight);
     applyPose(dt);
+  } else if (state === 'photo') { camera.clearViewOffset(); photoTick(dt);
   } else if (state === 'replay') { camera.clearViewOffset(); replayTick(dt);
   } else if (state !== 'pause') {
     camera.clearViewOffset();
@@ -2102,10 +2206,10 @@ function frame(now) {
     if (['run', 'crash', 'done'].includes(state)) raceT += dt;
     world.userData.gate.forEach(g => { if (g.userData.drop) g.rotation.z = Math.max(-Math.PI / 2, g.rotation.z - dt * 7); });
     if (state === 'crash') { crashT += dt; if (rag) { rag.v.y -= 9.81 * dt; rag.o.position.addScaledVector(rag.v, dt); rag.o.rotation.x += rag.w.x * dt; rag.o.rotation.z += rag.w.z * dt; const g = height(rag.o.position.x, rag.o.position.z) + .25; if (rag.o.position.y < g) { rag.o.position.y = g; rag.v.y = Math.abs(rag.v.y) * .3; rag.v.x *= .82; rag.v.z *= .82; const hs = Math.hypot(rag.v.x, rag.v.z); if (rag.w.lengthSq() > .01 || hs > .5) { rag.w.x *= .6; rag.w.z = -hs / .3; } if (hs > 1.5 && Math.random() < .5) dust(rag.o.position, 2, 1.2); } } if (crashT > 2.4 / (RD.recover || 1)) respawn(); }
-    if (mode === 'free' && state === 'run') { freeT -= dt; if (freeT <= 0 && CHL.id) chalEnd(CHL.id === 'pts' ? freePts : CHL.v); else if (freeT <= 0) { state = 'done'; const old = save.bestFree[TD.id] || 0; if (freePts > old) { save.bestFree[TD.id] = Math.round(freePts); store(); netSaveBests(); } showResults(Math.round(freePts).toLocaleString('pt-BR') + ' pontos', freePts > old ? 'Novo recorde de freestyle nesta pista!' : 'Recorde: ' + old.toLocaleString('pt-BR') + ' pontos', []); } }
-    if (!POD.on) { bots.forEach(b => botTick(b, dt)); contactTick(dt); } gogTick(dt);
+    if (mode === 'free' && state === 'run') { freeT -= dt; if (freeT <= 0 && freePts >= 5000) achUnlock('trick5k'); if (freeT <= 0 && CHL.id) chalEnd(CHL.id === 'pts' ? freePts : CHL.v); else if (freeT <= 0) { state = 'done'; const old = save.bestFree[TD.id] || 0; if (freePts > old) { save.bestFree[TD.id] = Math.round(freePts); store(); netSaveBests(); } showResults(Math.round(freePts).toLocaleString('pt-BR') + ' pontos', freePts > old ? 'Novo recorde de freestyle nesta pista!' : 'Recorde: ' + old.toLocaleString('pt-BR') + ' pontos', []); } }
+    if (!POD.on) { bots.forEach(b => botTick(b, dt)); contactTick(dt); } gogTick(dt); tutTick(dt); if (GH.friend && state === 'run' && lap >= 1) achUnlock('friend');
     if (mode === 'race' && state === 'run' && lap === 0 && !HS.done && pl.s > 120 && pl.s < TR.L / 2) { HS.done = true; const pos = 1 + bots.filter(b => b.lap * TR.L + b.s > pl.s).length;
-      if (pos === 1) { popTrick('Holeshot!', 'Você chegou na frente na 1ª curva'); ANN.say('Holeshot para ' + RD.name + '!', 1); } else { const ld = bots.reduce((a, b) => (b.lap * TR.L + b.s > a.lap * TR.L + a.s ? b : a)); ANN.say('Holeshot para ' + ld.rd.name + '!', 1); }
+      if (pos === 1) { achUnlock('hole'); popTrick('Holeshot!', 'Você chegou na frente na 1ª curva'); ANN.say('Holeshot para ' + RD.name + '!', 1); } else { const ld = bots.reduce((a, b) => (b.lap * TR.L + b.s > a.lap * TR.L + a.s ? b : a)); ANN.say('Holeshot para ' + ld.rd.name + '!', 1); }
       if (CHL.id === 'hole') chalEnd(pos); } if (TR) yellowTick(dt);
     if (pl.gear !== lastGear) { if (state === 'run' && lastGear >= 0) SND.shift(pl.gear > lastGear); lastGear = pl.gear; }
     applyPose(dt); if (POD.on) podTick(dt); recTick(dt); ghostTick(dt);
@@ -2149,6 +2253,7 @@ function renderFrame(t) {
 function boot() {
   resize(); buildWorld(); previewVehicle(); showUI('main'); netInit(); if (save.q !== 'low') { loadNature().then(() => natApply()); loadXbot().then(g => { if (g && PV && !rag) { attachXbot(PV); bots.forEach(b => attachXbot(b.V, true)); } }); loadAnims(); loadBikeModel().then(g => { if (g && PV) { attachBike(PV); bots.forEach(b => attachBike(b.V, true)); } }); } $('#loading').hidden = true; requestAnimationFrame(t => { last = t; frame(t); });
 }
+{ const tips = ['Dica: segure F antes da rampa e solte na boca do salto para voar mais alto.', 'Dica: na placa de 5, encha o giro; o gate cai a qualquer momento.', 'Dica: T limpa os óculos quando a lama sujar a tela.', 'Dica: freie antes da curva, não no meio dela.', 'Dica: aterrisse com as duas rodas na descida do salto.', 'Dica: whip + corpo para frente logo depois da rampa = scrub.', 'Dica: segurar o giro no talo esquenta o motor.']; const sm = document.createElement('small'); sm.textContent = tips[Math.floor(Math.random() * tips.length)]; $('#loading').appendChild(sm); }
 if (window.THREE) setTimeout(boot, 30); else $('#loading').textContent = 'Não foi possível carregar o motor 3D. Verifique a internet e recarregue.';
 }
 </script>
