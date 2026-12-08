@@ -85,6 +85,9 @@ h3 { margin: 6px 0 0; font-size: 15px; color: var(--mut); font-weight: 700; lett
 #rpm { width: 130px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; margin-top: 4px; }
 #heat { width: 130px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 3px; }
 #heat i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #3aa0ff, #6ccf5a 45%, #e0453a); }
+#arm { width: 130px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 3px; }
+#arm i { display: block; height: 100%; width: 100%; background: #f0c040; }
+#arm.low i { background: #e0453a; }
 #heat.hot { animation: hblink .5s infinite alternate; } @keyframes hblink { to { background: #e0453a; } }
 #gog { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .55; }
 #visor { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 78% 72% at 50% 46%, transparent 68%, rgba(8,8,10,.55) 84%, rgba(5,5,6,.96) 100%); }
@@ -156,7 +159,7 @@ tr.me td { color: var(--acc); font-weight: 800; }
 <div id="hud" hidden>
   <div class="hb" id="hudL"><div id="pos">1º <small>/ 6</small></div><div id="lap">Volta 1/3</div><div id="lt">0:00.00</div><div id="dl" style="font-size:15px;font-weight:700;min-height:18px"></div><div id="bl">Melhor volta: —</div><div id="sec" style="font-size:14px;color:var(--mut)"></div><div id="bflag" hidden style="margin-top:4px;padding:3px 8px;border-radius:6px;background:#1f5fd6;color:#fff;font-weight:800;font-size:15px">⚑ Bandeira azul: deixe o líder passar</div><div id="yflag" hidden style="margin-top:4px;padding:3px 8px;border-radius:6px;background:#ffd200;color:#111;font-weight:800;font-size:15px">⚑ Bandeira amarela: piloto caído à frente</div></div>
   <div class="hb" id="score" hidden><span>Pontos</span><b id="pts">0</b><span id="ftime">2:00</span></div>
-  <div class="hb" id="hudR"><div id="spd">0<small> km/h</small></div><div id="gear">Marcha 1</div><div id="rpm"><i></i></div><div id="heat" title="Temperatura do motor"><i></i></div></div>
+  <div class="hb" id="hudR"><div id="spd">0<small> km/h</small></div><div id="gear">Marcha 1</div><div id="rpm"><i></i></div><div id="heat" title="Temperatura do motor"><i></i></div><div id="arm" hidden title="Força no braço"><i></i></div></div>
   <div id="lb" hidden style="position:absolute;left:12px;top:168px;background:rgba(10,12,16,.55);border-radius:10px;padding:6px 10px;font-size:12px;line-height:1.4;white-space:pre;color:#fff;pointer-events:none"></div>
   <div id="tel" hidden style="position:absolute;left:50%;top:52px;transform:translateX(-50%);background:rgba(10,12,16,.55);border-radius:10px;padding:6px 10px;font-size:11px;color:#fff;pointer-events:none;width:190px"></div>
   <canvas id="mapc" width="260" height="260"></canvas>
@@ -278,6 +281,7 @@ tr.me td { color: var(--acc); font-weight: 800; }
   <div class="opt"><label for="oHudSz">Tamanho do painel</label><select id="oHudSz"><option value="0">Pequeno</option><option value="1">Normal</option><option value="2">Grande</option></select></div>
   <div class="opt"><label for="oShake">Câmera trepida no chão ondulado</label><select id="oShake"><option value="1">Sim</option><option value="0">Não</option></select></div>
   <div class="opt"><label for="oAmb">Sons do ambiente (pássaros, grilos)</label><select id="oAmb"><option value="1">Ligados</option><option value="0">Desligados</option></select></div>
+  <div class="opt"><label for="oFat">Cansaço no braço (arm pump)</label><select id="oFat"><option value="0">Não</option><option value="1">Sim</option></select></div>
   <div class="opt"><label for="oSlow">Câmera lenta nas quedas</label><select id="oSlow"><option value="1">Sim</option><option value="0">Não</option></select></div>
   <div class="opt"><label for="oSnd">Som</label><select id="oSnd"><option value="1">Ligado</option><option value="0">Desligado</option></select></div>
   <button type="button" data-go="credits">Créditos</button>
@@ -1394,7 +1398,7 @@ function landed() {
   if (tb > .35) return crash('Ainda estava na manobra!');
   if (vin > sp.landV * (RD.land || 1)) return crash('Queda muito forte!');
   if (vin > sp.landV * .62 * (RD.land || 1)) { pl.vel.multiplyScalar(.84); if (Math.random() < .5) dmgHit(); popTrick('Pancada forte!', 'A suspensão bateu no fim'); sfxNoise(.25, .3, 120); } else if (pl.airLast > .7 && vin < 2.5 && Math.abs(rel) < .15) { pl.vel.multiplyScalar(1.03); popTrick('Pouso perfeito', 'Manteve a velocidade'); }
-  if (vin > 4) { vib(15 + vin * 4); shake = Math.min(.5, vin * .03); SND.thud(vin); dust(pl.pos, 10 + vin * 2, 4, null, true); }
+  FAT.hit(vin); if (vin > 4) { vib(15 + vin * 4); shake = Math.min(.5, vin * .03); SND.thud(vin); dust(pl.pos, 10 + vin * 2, 4, null, true); }
   st2('jumps'); if (TUT.on && pl.airLast > .5) TUT.ev.land = 1; if (trick.list.length || trick.whipMax > .7) TUT.ev.trick = 1;
   bankTricks(Math.abs(rel) < .25); if (CHL.id === 'air' && pl.airLast > CHL.v) { CHL.v = pl.airLast; popTrick(pl.airLast.toFixed(2) + ' s no ar', 'Recorde do desafio'); }
 }
@@ -1862,6 +1866,17 @@ function clodTick(dt) { for (let i = 0; i < CLODN; i++) { if (cLife[i] <= 0) con
 let markD = 0;
 function shiftGear(d) { if (!+save.manual || !SP || SP.ev || !(state === 'run' || state === 'count')) return; const GN = gearsOf(SP); pl.gear = clamp(pl.gear + d, 0, GN - 1); pl.shiftT = .2; vib(15); }
 ['tGup', 'tGdn'].forEach((id, k) => $('#' + id).addEventListener('pointerdown', e => { e.preventDefault(); shiftGear(k ? -1 : 1); }));
+/* ================= Extras 9: cansaço no braço, respiração, som da troca de marcha ================= */
+const FAT = { s: 1, k: 1, g: -1, warn: 0, br: 0, hit(v) { if (+save.fat && state === 'run') this.s = Math.max(0, this.s - Math.min(.12, Math.max(0, v - 2) * .009)); } };
+function fatTick(dt) { const snd = +save.snd;
+  if (SP && !SP.ev && state === 'run') { if (FAT.g >= 0 && pl.gear !== FAT.g && snd) { sfxNoise(.04, .05, 2200); sfxTone(160, 90, .06, .05, 'square'); } FAT.g = pl.gear; } else FAT.g = -1;
+  if (state === 'count' || state === 'menu') FAT.s = 1;
+  const on = +save.fat && state === 'run' && mode !== 'free', v = pl.vel.length(), gnd = pl.gnd && (pl.gnd[0] || pl.gnd[1]);
+  if (on) { FAT.s -= dt * (.0028 + (gnd ? v * .00016 * (1 + +(save.bumps ?? 1) * .5) + (pl.brkF || 0) * .004 : 0)); if (v < 9) FAT.s += dt * .035; FAT.s = clamp(FAT.s, 0, 1); } else FAT.s = Math.min(1, FAT.s + dt * .15);
+  FAT.k = on ? .45 + .55 * Math.min(1, FAT.s / .5) : 1;
+  if (on && FAT.s < .3) { pl.steer += (Math.random() - .5) * dt * 6 * (.3 - FAT.s); if (!FAT.warn) { FAT.warn = 1; popTrick('Braço travando!', 'Alivie nas retas para recuperar'); ANN.say('Arm pump! O braço travou.'); } } else if (FAT.s > .55) FAT.warn = 0;
+  if (on && snd && FAT.s < .65) { FAT.br -= dt; if (FAT.br <= 0) { FAT.br = .9 + FAT.s * 1.6; sfxNoise(.32, .05 * (1 - FAT.s), 650); sfxNoise(.25, .035 * (1 - FAT.s), 900, .45); } }
+  const e = $('#arm'); if (e) { const sh = +save.fat && (state === 'run' || state === 'crash') && mode !== 'free'; if (e.hidden === sh) e.hidden = !sh; if (sh) { e.firstChild.style.width = FAT.s * 100 + '%'; e.classList.toggle('low', FAT.s < .3); } } }
 /* ================= Extras 8: realismo (vento, público, cercas, gate) e waypoints ================= */
 const HEAD = { y: 0 }, WP = { on: false, mN: new THREE.MeshStandardMaterial({ color: '#3fdc5a', emissive: '#1fa83a', emissiveIntensity: .8 }), mL: new THREE.MeshStandardMaterial({ color: '#ffcf33', emissive: '#7a5200', emissiveIntensity: .3, transparent: true, opacity: .55 }) }, WN = { g: null };
 function windNoise() { const c = SND.c; if (!c || !SND.m) return; if (!WN.g) { const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * .97 + (Math.random() * 2 - 1) * .03; d[i] = l * 6; } const s = c.createBufferSource(), f = c.createBiquadFilter(); s.buffer = b; s.loop = true; f.type = 'lowpass'; f.frequency.value = 700; WN.g = c.createGain(); WN.g.gain.value = 0; s.connect(f); f.connect(WN.g); WN.g.connect(SND.m); s.start(); }
@@ -1896,7 +1911,7 @@ function splashTick() { if (!WET.on || !PUDP.length || !pl.gnd[0]) return; const
 function birdTick(dt) { poolTick(SPL, dt, 9.8, .5); if (!BIRD.g) { const g = BIRD.g = new THREE.Group(), m = new THREE.LineBasicMaterial({ color: 0x222222 }); for (let i = 0; i < 9; i++) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-.7, .25, 0, 0, 0, 0, 0, 0, 0, .7, .25, 0], 3)); const b = new THREE.LineSegments(geo, m); b.userData.o = Math.random() * 6; g.add(b); } g.visible = false; scene.add(g); }
   const on = TD && !TD.stadium && +save.tod !== 2 && !WET.rain && !WET.fog && save.q !== 'low'; BIRD.g.visible = !!on; if (!on) return; BIRD.a += dt * .12; const t = performance.now() / 1000, c = PV.root.position;
   BIRD.g.children.forEach((b, i) => { const a = BIRD.a + i * .22; b.position.set(c.x + 40 + Math.cos(a) * 32 + Math.sin(i * 1.7) * 3, c.y + 34 + Math.sin(t * .7 + i) * 1.5, c.z - 30 + Math.sin(a) * 32 + Math.cos(i * 2.3) * 3); b.rotation.y = -a; b.scale.y = .4 + Math.abs(Math.sin(t * 6 + b.userData.o)) * 1.4; }); }
-function preset(o, msg) { Object.assign(save, o); store(); const map = { airA: 'oAirA', damp: 'oDamp', map: 'oMap', rutP: 'oRut', diff: 'oDiff', bumps: 'oBumps', tilt: 'oTilt', wear: 'oWear', slow: 'oSlow', shk: 'oShake', amb: 'oAmb', lb: 'oLb', post: 'oPost' }; for (const k in o) { const el = $('#' + map[k]); if (el) el.value = o[k]; } if (TD) { buildWorld(); previewVehicle(); } alert(msg); }
+function preset(o, msg) { Object.assign(save, o); store(); const map = { airA: 'oAirA', damp: 'oDamp', map: 'oMap', rutP: 'oRut', diff: 'oDiff', bumps: 'oBumps', tilt: 'oTilt', wear: 'oWear', slow: 'oSlow', shk: 'oShake', amb: 'oAmb', lb: 'oLb', post: 'oPost', fat: 'oFat' }; for (const k in o) { const el = $('#' + map[k]); if (el) el.value = o[k]; } if (TD) { buildWorld(); previewVehicle(); } alert(msg); }
 /* ================= Extras 5: sons extras, estalos no escape, tamanho da interface ================= */
 const AMB = { t: 2 }, EXP = { prev: 0, c0: 0, cd: 0 };
 function sfxTone(f0, f1, dur, vol, type, delay) { const c = SND.c; if (!c || !+save.snd || !SND.m) return; const t = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + dur); o.connect(g); g.connect(SND.m); o.start(t); o.stop(t + dur + .03); }
@@ -2108,7 +2123,7 @@ function readInput(dt) {
     const map = [[0, 'cancan'], [1, 'superman'], [2, 'nacnac'], [3, 'heel'], [4, 'nohander'], [5, 'cliff']]; for (const [i, t] of map) if (bt(i)) tk = t; if (bt(9) && !padTrick) { padTrick = 1; togglePause(); } if (!bt(9)) padTrick = null; }
   if (pl.dmg >= 2 && state === 'run') steer += .05 * Math.min(pl.dmg - 1, 3) * pl.dmgS;
   pl.pre = K.KeyF || TK.pre || (gp && gp.buttons[11] && gp.buttons[11].pressed) ? 1 : 0;
-  trick.held = tk; { const em = +(save.map ?? 1); pl.thr += (Math.pow(gas, [1.5, 1, .75][em]) - pl.thr) * Math.min(1, dt * [4.5, 8, 13][em]); } pl.brkR = brk; pl.brkF = brkF; pl.steer += (clamp(steer, -1, 1) - pl.steer) * Math.min(1, dt * [10, 7, 4.5][+(save.damp ?? 1)]); pl.lean += (clamp(lean, -1, 1) - pl.lean) * Math.min(1, dt * 7); pl.lat += (clamp(lat, -1, 1) - pl.lat) * Math.min(1, dt * 6); pl.clutch += (clu - pl.clutch) * Math.min(1, dt * (clu > pl.clutch ? 18 : 6));
+  trick.held = tk; { const em = +(save.map ?? 1); pl.thr += (Math.pow(gas, [1.5, 1, .75][em]) - pl.thr) * Math.min(1, dt * [4.5, 8, 13][em]); } pl.brkR = brk; pl.brkF = brkF; pl.steer += (clamp(steer, -1, 1) - pl.steer) * Math.min(1, dt * [10, 7, 4.5][+(save.damp ?? 1)] * FAT.k); pl.lean += (clamp(lean, -1, 1) - pl.lean) * Math.min(1, dt * 7); pl.lat += (clamp(lat, -1, 1) - pl.lat) * Math.min(1, dt * 6); pl.clutch += (clu - pl.clutch) * Math.min(1, dt * (clu > pl.clutch ? 18 : 6));
 }
 
 /* ================= Câmera, mapa e HUD ================= */
@@ -2203,8 +2218,8 @@ $('#oBumps').value = save.bumps ?? 1; $('#oBumps').onchange = e => { save.bumps 
 $('#oTel').value = save.tel || 0; $('#oTel').onchange = e => { save.tel = +e.target.value; store(); };
 $('#oDamp').value = save.damp ?? 1; $('#oDamp').onchange = e => { save.damp = +e.target.value; store(); }; $('#oMap').value = save.map ?? 1; $('#oMap').onchange = e => { save.map = +e.target.value; store(); }; $('#oRut').value = save.rutP ?? 1; $('#oRut').onchange = e => { save.rutP = +e.target.value; store(); };
 $('#oGate').value = save.gate || 0; $('#oGate').onchange = e => { save.gate = +e.target.value; store(); }; $('#oMapSz').value = save.mapSz ?? 1; $('#oMapSz').onchange = e => { save.mapSz = +e.target.value; store(); uiSize(); }; $('#oHudSz').value = save.hudSz ?? 1; $('#oHudSz').onchange = e => { save.hudSz = +e.target.value; store(); uiSize(); }; $('#oShake').value = save.shk ?? 1; $('#oShake').onchange = e => { save.shk = +e.target.value; store(); }; $('#oAmb').value = save.amb ?? 1; $('#oAmb').onchange = e => { save.amb = +e.target.value; store(); }; uiSize();
-$('#pReal').onclick = () => preset({ airA: 0, damp: 1, map: 1, rutP: 1, diff: 3, bumps: 2, tilt: 1, wear: 2, slow: 0, shk: 1, amb: 1, lb: 1, post: 1 }, 'Realismo máximo: sem ajudas, pista que se desgasta rápido, sulcos, muitas ondulações, rivais profissionais e efeitos de cinema'); $('#pEasy').onclick = () => preset({ airA: 1, damp: 2, map: 0, rutP: 0, diff: 0, bumps: 1, tilt: 0 }, 'Modo fácil: ajuda no ar, direção firme, motor suave e rivais fáceis'); $('#pSim').onclick = () => preset({ airA: 0, damp: 1, map: 1, rutP: 1, diff: 2, bumps: 2, tilt: 1 }, 'Modo simulação: sem ajudas, sulcos, muitas ondulações e rivais difíceis');
-$('#oSlow').value = save.slow ?? 1; $('#oSlow').onchange = e => { save.slow = +e.target.value; store(); };
+$('#pReal').onclick = () => preset({ airA: 0, damp: 1, map: 1, rutP: 1, diff: 3, bumps: 2, tilt: 1, wear: 2, slow: 0, shk: 1, amb: 1, lb: 1, post: 1, fat: 1 }, 'Realismo máximo: sem ajudas, braço cansa, pista que se desgasta rápido, sulcos, muitas ondulações, rivais profissionais e efeitos de cinema'); $('#pEasy').onclick = () => preset({ airA: 1, damp: 2, map: 0, rutP: 0, diff: 0, bumps: 1, tilt: 0, fat: 0 }, 'Modo fácil: ajuda no ar, direção firme, motor suave e rivais fáceis'); $('#pSim').onclick = () => preset({ airA: 0, damp: 1, map: 1, rutP: 1, diff: 2, bumps: 2, tilt: 1, fat: 1 }, 'Modo simulação: sem ajudas, sulcos, muitas ondulações e rivais difíceis');
+$('#oFat').value = save.fat ?? 0; $('#oFat').onchange = e => { save.fat = +e.target.value; store(); }; $('#oSlow').value = save.slow ?? 1; $('#oSlow').onchange = e => { save.slow = +e.target.value; store(); };
 $('#oWear').value = save.wear ?? 1; $('#oWear').onchange = e => { save.wear = +e.target.value; store(); };
 $('#oQ').value = save.q; $('#oCam').value = save.cam; $('#oLaps').value = save.laps; $('#oBots').value = save.bots; $('#oSnd').value = save.snd; $('#oMan').value = save.manual || 0; $('#oClu').value = save.clutch || 0; $('#oClu').onchange = e => { save.clutch = +e.target.value; store(); }; $('#oPost').value = save.post ?? 1; $('#oPost').onchange = e => { save.post = +e.target.value; store(); }; $('#oMan').onchange = e => { save.manual = +e.target.value; store(); };
 $('#oQ').onchange = e => { save.q = e.target.value; store(); resize(); buildWorld(); previewVehicle(); if (save.q !== 'low') { loadNature().then(() => natApply()); loadXbot().then(g => { if (g && PV && state === 'menu') attachXbot(PV); }); loadBikeModel().then(g => { if (g && PV && state === 'menu') attachBike(PV); }); } };
@@ -2466,7 +2481,7 @@ function frame(now) {
     if (trickT > 0) { trickT -= dt; if (trickT <= 0) $('#trick').textContent = ''; }
     if (bigT > 0) { bigT -= dt; if (bigT <= 0) big(''); }
   }
-  weatherTick(dt); dustTick(dt); clodTick(dt); fireTick(dt); fxTick(dt); ambTick(dt); birdTick(dt); tokTick(dt); animTick(dt); fMat.uniforms.scale.value = dMat.uniforms.scale.value; if (state !== 'menu' && state !== 'pause') marksTick(dt);
+  weatherTick(dt); dustTick(dt); clodTick(dt); fireTick(dt); fxTick(dt); ambTick(dt); birdTick(dt); tokTick(dt); fatTick(dt); animTick(dt); fMat.uniforms.scale.value = dMat.uniforms.scale.value; if (state !== 'menu' && state !== 'pause') marksTick(dt);
   const tp = PV.root.position; sun.position.copy(tp).addScaledVector(SUNDIR, 130); sun.target.position.copy(tp); sun.target.updateMatrixWorld();
   const sky = scene.getObjectByName('sky'); if (sky) sky.position.copy(camera.position); STAR.position.copy(camera.position); if (HDR.mesh) HDR.mesh.position.copy(camera.position);
   skyMat.uniforms.time.value = now / 1000; skyMat.uniforms.sunDir.value.copy(SUNDIR); dMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
