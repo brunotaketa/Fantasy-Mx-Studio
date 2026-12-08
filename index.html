@@ -2265,6 +2265,13 @@ async function loadSkyHDR() {
 
 /* ================= Chão real (texturas do Poly Haven em arte/vale, arte/dunas, arte/pantano) ================= */
 const GT = { key: '', maps: [] };
+/* cria relevo (normal) e brilho (roughness) a partir só da imagem de cor */
+function genMaps(img) { try { const S = Math.min(512, img.width || 512), c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'); x.drawImage(img, 0, 0, S, S); const src = x.getImageData(0, 0, S, S).data, H = new Float32Array(S * S);
+  for (let i = 0; i < S * S; i++) H[i] = (src[i * 4] * .3 + src[i * 4 + 1] * .59 + src[i * 4 + 2] * .11) / 255;
+  const cn = document.createElement('canvas'), cr = document.createElement('canvas'); cn.width = cn.height = cr.width = cr.height = S; const xn = cn.getContext('2d'), xr = cr.getContext('2d'), N = xn.createImageData(S, S), Rr = xr.createImageData(S, S), h = (a, b) => H[((b + S) % S) * S + ((a + S) % S)], k = 2.5;
+  for (let y = 0; y < S; y++) for (let x2 = 0; x2 < S; x2++) { const dx = (h(x2 + 1, y - 1) + 2 * h(x2 + 1, y) + h(x2 + 1, y + 1) - h(x2 - 1, y - 1) - 2 * h(x2 - 1, y) - h(x2 - 1, y + 1)) * k, dy = (h(x2 - 1, y + 1) + 2 * h(x2, y + 1) + h(x2 + 1, y + 1) - h(x2 - 1, y - 1) - 2 * h(x2, y - 1) - h(x2 + 1, y - 1)) * k, l = Math.hypot(dx, dy, 1), o = (y * S + x2) * 4;
+    N.data[o] = (-dx / l * .5 + .5) * 255; N.data[o + 1] = (dy / l * .5 + .5) * 255; N.data[o + 2] = (1 / l * .5 + .5) * 255; N.data[o + 3] = 255; const r = (.78 + (1 - H[y * S + x2]) * .22) * 255; Rr.data[o] = Rr.data[o + 1] = Rr.data[o + 2] = r; Rr.data[o + 3] = 255; }
+  xn.putImageData(N, 0, 0); xr.putImageData(Rr, 0, 0); return { n: new THREE.CanvasTexture(cn), r: new THREE.CanvasTexture(cr) }; } catch (e) { return null; } }
 async function loadGroundTex() {
   const id = TD.id; GT.key = id; GT.maps.forEach(t => t.dispose()); GT.maps = [];
   if (window.claude || location.protocol === 'file:') return;
@@ -2275,7 +2282,8 @@ async function loadGroundTex() {
     const diff = pick(/(_diff|_col|_color|_albedo|_basecolor)[^/]*\.(jpe?g|png)$/i) || pick(/\.(jpe?g|png)$/i), nor = pick(/(_nor_gl|_normal_gl|_nor|_normal)[^/]*\.(jpe?g|png)$/i), rough = pick(/(_rough|_roughness)[^/]*\.(jpe?g|png)$/i);
     if (!diff || GT.key !== id) return;
     const tl = new THREE.TextureLoader(), load = f => new Promise((res, rej) => tl.load(url(f), res, undefined, rej));
-    const [tD, tN, tR] = await Promise.all([load(diff), nor ? load(nor).catch(() => null) : null, rough ? load(rough).catch(() => null) : null]);
+    let [tD, tN, tR] = await Promise.all([load(diff), nor ? load(nor).catch(() => null) : null, rough ? load(rough).catch(() => null) : null]);
+    if (!tN || !tR) { const G = genMaps(tD.image); if (G) { tN = tN || G.n; tR = tR || G.r; } }
     if (GT.key !== id || !TR.rib) { [tD, tN, tR].forEach(t => t && t.dispose()); return; }
     [tD, tN, tR].forEach(t => { if (!t) return; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.repeat.set(1.3, 1.3); }); tD.encoding = THREE.sRGBEncoding;
     GT.maps = [tD, tN, tR].filter(Boolean);
