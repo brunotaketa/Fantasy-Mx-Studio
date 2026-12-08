@@ -249,6 +249,7 @@ tr.me td { color: var(--acc); font-weight: 800; }
   <div class="opt"><label for="oBots">Rivais</label><select id="oBots"><option>0</option><option>3</option><option selected>5</option><option>7</option><option>11</option></select></div>
   <div class="opt"><label for="oGh">Fantasma (sua melhor volta)</label><select id="oGh"><option value="0">Desligado</option><option value="1">Só no treino</option><option value="2">Sempre</option></select></div>
   <div class="opt"><label for="oWx">Clima</label><select id="oWx"><option value="0">Seco</option><option value="1">Pista molhada</option><option value="2">Chuva</option><option value="3">Variável (pode começar a chover)</option><option value="4">Neblina</option></select></div>
+  <div class="opt"><label for="oBumps">Ondulações da pista</label><select id="oBumps"><option value="0">Lisa</option><option value="1">Normal</option><option value="2">Muitas</option></select></div>
   <div class="opt"><label for="oWear">Desgaste da pista</label><select id="oWear"><option value="0">Desligado</option><option value="1">Normal</option><option value="2">Rápido</option><option value="3">Já começa gasta</option></select></div>
   <div class="opt"><label for="oTod">Hora do dia</label><select id="oTod"><option value="0">Dia</option><option value="1">Entardecer</option><option value="2">Noite (farol na moto)</option><option value="3">Amanhecer</option></select></div>
   <div class="opt"><label for="oTags">Nome dos rivais</label><select id="oTags"><option value="1">Mostrar</option><option value="0">Esconder</option></select></div>
@@ -598,8 +599,13 @@ function trackH(s, d) {
   const mask = sstep(hw + 3.5, hw, ad), out = k > 0 ? d : -d, bank = clamp(Math.abs(k) * 26, 0, 1);
   const berm = bank * Math.max(0, out + 1.5) * .3 * sstep(hw + 5, hw + 1.2, ad);
   const bump = sArr(TR.bz, s) * (.06 * Math.sin(s * 4.1 + Math.sin(d * .7)) + .025 * Math.sin(s * 7.3 + d));
-  return Bs + Fs * mask + berm + (.05 * vnoise(s * .7, d * .8) + bump) * mask;
+  const BM = [0, 1.25, 2][+(save.bumps ?? 1)] * (TD.stadium ? .5 : 1) * (1 - clamp(Math.abs(Fs) * .45, 0, .85));
+  let ond = 0; if (BM) { const seg = clamp(.55 + .3 * Math.sin(s * .013) + .25 * Math.sin(s * .037 + 1.3), .15, 1), BB = TR.bb || bbInit();
+    ond = (.11 * Math.sin(s * .85 + .6 * Math.sin(d * .35 + s * .05)) + .05 * Math.sin(s * 1.9 + d * .4 + 2)) * seg + sArr(BB, s) * .085 * Math.sin(s * 3.6 + d * .25) * sstep(hw, hw * .25, ad); ond *= BM; }
+  return Bs + Fs * mask + berm + (.05 * vnoise(s * .7, d * .8) + bump + ond) * mask;
 }
+/* ondulações de frenagem: aparecem na reta logo antes das curvas fechadas */
+function bbInit() { const N = TR.N, B = new Float32Array(N); for (let i = 0; i < N; i++) { const s = i * TR.DS; let ka = 0; for (let o = 5; o <= 22; o += 1.5) ka = Math.max(ka, Math.abs(sArr(TR.kap, (s + o) % TR.L))); B[i] = clamp((ka - .02) * 40, 0, 1) * clamp(1 - Math.abs(TR.kap[i]) * 40, 0, 1); } TR.bb = B; return B; }
 function rutAt(s, d) {
   const RB = TR.rib; if (!RB || Math.abs(d) >= RB.E) return 0; const fi = s / TR.DS, fj = (d + RB.E) / (2 * RB.E) * RB.MJ, i = Math.floor(fi), j = Math.floor(fj), ti = fi - i, tj = fj - j, N = TR.N, W = RB.MJ + 1, i0 = ((i % N) + N) % N, i1 = (i0 + 1) % N, j1 = Math.min(RB.MJ, j + 1), D = RB.def;
   return lerp(lerp(D[i0 * W + j], D[i0 * W + j1], tj), lerp(D[i1 * W + j], D[i1 * W + j1], tj), ti);
@@ -2109,6 +2115,7 @@ $('#oMus').value = save.mus ?? 1; $('#oMus').onchange = e => { save.mus = +e.tar
 $('#oTod').value = save.tod || 0; $('#oTod').onchange = e => { save.tod = +e.target.value; store(); weatherApply(); }; $('#oAnn').value = save.ann ?? 1; $('#oAnn').onchange = e => { save.ann = +e.target.value; store(); };
 $('#oDiff').value = save.diff ?? 1; $('#oDiff').onchange = e => { save.diff = +e.target.value; store(); }; $('#oFov').value = save.fov || 0; $('#oFov').onchange = e => { save.fov = +e.target.value; store(); }; $('#oMph').value = save.mph || 0; $('#oMph').onchange = e => { save.mph = +e.target.value; store(); }; $('#oAirA').value = save.airA || 0; $('#oAirA').onchange = e => { save.airA = +e.target.value; store(); };
 $('#oWind').value = save.wind || 0; $('#oWind').onchange = e => { save.wind = +e.target.value; store(); }; $('#oTilt').value = save.tilt || 0; $('#oTilt').onchange = e => { save.tilt = +e.target.value; store(); }; $('#oLb').value = save.lb ?? 1; $('#oLb').onchange = e => { save.lb = +e.target.value; store(); };
+$('#oBumps').value = save.bumps ?? 1; $('#oBumps').onchange = e => { save.bumps = +e.target.value; store(); buildWorld(); previewVehicle(); };
 $('#oWear').value = save.wear ?? 1; $('#oWear').onchange = e => { save.wear = +e.target.value; store(); };
 $('#oQ').value = save.q; $('#oCam').value = save.cam; $('#oLaps').value = save.laps; $('#oBots').value = save.bots; $('#oSnd').value = save.snd; $('#oMan').value = save.manual || 0; $('#oClu').value = save.clutch || 0; $('#oClu').onchange = e => { save.clutch = +e.target.value; store(); }; $('#oPost').value = save.post ?? 1; $('#oPost').onchange = e => { save.post = +e.target.value; store(); }; $('#oMan').onchange = e => { save.manual = +e.target.value; store(); };
 $('#oQ').onchange = e => { save.q = e.target.value; store(); resize(); buildWorld(); previewVehicle(); if (save.q !== 'low') { loadNature().then(() => natApply()); loadXbot().then(g => { if (g && PV && state === 'menu') attachXbot(PV); }); loadBikeModel().then(g => { if (g && PV && state === 'menu') attachBike(PV); }); } };
