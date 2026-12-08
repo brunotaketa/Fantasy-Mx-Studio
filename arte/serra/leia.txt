@@ -1,0 +1,2 @@
+Coloque aqui a textura do chão da pista (imagem .jpg com _diff no nome, 1K, da seção Textures do Poly Haven).
+Pode colocar também um céu .hdr 4K, se quiser.
