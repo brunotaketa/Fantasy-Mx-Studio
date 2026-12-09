@@ -594,7 +594,7 @@ function tuned(sp) {
 const curRider = () => RIDERS.find(r => r.id === save.rider) || RIDERS[0];
 /* visual personalizado do jogador: número, cores do macacão, capacete e gráfico da moto */
 const LOOKK = ['num', 'helmet', 'acc2', 'jersey', 'pants', 'glove'];
-function myRider() { const r = Object.assign({}, curRider()), L = save.look || {}; LOOKK.forEach(k => { if (L[k]) r[k] = k === 'num' ? clamp(Math.round(+L[k]) || r.num, 0, 999) : L[k]; }); if (L.helmet) r.cHelm = true; return r; }
+function myRider() { const r = Object.assign({}, curRider()), L = save.look || {}; LOOKK.forEach(k => { if (L[k]) r[k] = k === 'num' ? clamp(Math.round(+L[k]) || r.num, 0, 999) : L[k]; }); if (L.helmet) r.cHelm = true; if (save.pname) r.name = save.pname; return r; }
 const curTrackDef = () => TRACKS.find(t => t.id === save.track) || TRACKS[0];
 
 /* ================= Pista: traçado, perfil dos saltos e altura do terreno ================= */
@@ -2597,7 +2597,7 @@ async function netInit() {
         claim: (key, name) => fs.runTransaction(async t => { const ref = fs.doc('names/' + key), sn = await t.get(ref); if (sn.exists && sn.data().uid !== id) return 'taken'; t.set(ref, { uid: id, name }); return 'ok'; }),
         watch: (field, cb) => fs.collection('amizades').where(field, '==', id).onSnapshot(q => cb(q.docs.map(d => Object.assign({ id: d.id }, d.data()))), () => netMsg('A lista de amigos parou de atualizar.', 'bad'))
       };
-    } else { netMsg('Amigos e nomes de piloto precisam de um servidor. Pelo link do Claude já funciona; no GitHub, peça ao Claude o passo a passo do Firebase.'); return; }
+    } else { netMsg('Seu nome fica salvo neste aparelho. Adicionar amigos ainda precisa do servidor (no link do Claude já funciona).'); $('#netOn').hidden = false; return; }
     NET.prof = await NET.api.get('players/' + NET.me);
     if (NET.prof) NET.api.upd('players/' + NET.me, { seen: Date.now() }).catch(() => { });
     NET.api.watch('a', l => { NET.links.a = l; renderFriends(); }); NET.api.watch('b', l => { NET.links.b = l; renderFriends(); });
@@ -2607,9 +2607,10 @@ async function netInit() {
 function playerDoc(name, key) { return { name, key, seen: Date.now(), rider: save.rider, bike: save.model, best: save.best, free: save.bestFree }; }
 async function setName() {
   const raw = $('#nmIn').value.trim().replace(/\s+/g, ' '), key = normName(raw);
-  if (!NET.api || NET.busy) return;
+  if (NET.busy) return;
   if (raw.length < 3 || key.length < 3) return say('#nmMsg', 'Use pelo menos 3 letras ou números.', 'bad');
   if (!/^[A-Za-zÀ-ÿ0-9 ._-]+$/.test(raw)) return say('#nmMsg', 'Use só letras, números, espaço, ponto, traço ou _.', 'bad');
+  save.pname = raw; store(); RD = myRider(); if (PV && state === 'menu') previewVehicle(); if (!NET.api) return say('#nmMsg', 'Nome salvo! Agora você aparece como "' + raw + '" nas corridas e na classificação.', 'ok');
   if (NET.prof && NET.prof.key === key) { NET.busy = true; try { await NET.api.set('players/' + NET.me, Object.assign({}, NET.prof, { name: raw })); await NET.api.set('names/' + key, { uid: NET.me, name: raw }); NET.prof.name = raw; say('#nmMsg', 'Nome atualizado.', 'ok'); refreshSummary(); } catch { say('#nmMsg', 'Não deu para salvar agora.', 'bad'); } NET.busy = false; return; }
   NET.busy = true; say('#nmMsg', 'Verificando se o nome está livre…');
   try {
@@ -2661,7 +2662,7 @@ function renderFriends() {
 }
 let bestBusy = false;
 async function netSaveBests() { if (!NET.api || !NET.prof || bestBusy) return; bestBusy = true; try { await NET.api.upd('players/' + NET.me, { best: save.best, free: save.bestFree, seen: Date.now() }); } catch { } bestBusy = false; }
-$('#nmBtn').onclick = setName; $('#frBtn').onclick = addFriend;
+$('#nmBtn').onclick = setName; $('#nmIn').value = save.pname || ''; $('#frBtn').onclick = addFriend;
 $('#nmIn').addEventListener('keydown', e => { if (e.key === 'Enter') setName(); }); $('#frIn').addEventListener('keydown', e => { if (e.key === 'Enter') addFriend(); });
 
 /* ================= Céu real (HDRI do Poly Haven, arquivo .hdr na pasta arte) ================= */
