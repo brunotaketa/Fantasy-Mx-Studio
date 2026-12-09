@@ -121,6 +121,7 @@ tr.me td { color: var(--acc); font-weight: 800; }
 .row2 { display: flex; gap: 8px; }
 .row2 input { flex: 1; font: 600 18px "Barlow Condensed", sans-serif; color: var(--ink); background: #1b1c22; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; user-select: text; -webkit-user-select: text; touch-action: auto; }
 .row2 input:focus-visible { outline: 3px solid var(--acc); outline-offset: 1px; }
+#frListO .fr { grid-template-columns: 1fr; } #frListO .acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .fr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; background: #1b1c22; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin-bottom: 6px; }
 .fr b { font-size: 19px; }
 .fr small { color: var(--mut); font-weight: 500; grid-column: 1; }
@@ -243,6 +244,7 @@ tr.me td { color: var(--acc); font-weight: 800; }
   <button type="button" class="go" data-go="main">Escolher</button>
 </section>
 
+<div id="frToast" hidden></div>
 <section class="panel" id="editor" hidden>
   <div class="top"><button type="button" data-go="main">← Voltar</button><h2>Editor de pista</h2></div>
   <p class="mut">Desenhe a pista com o dedo: uma volta fechada, terminando perto da bolinha branca, sem cruzar o traço. Os saltos, curvas e costelas são criados sozinhos.</p>
@@ -372,7 +374,7 @@ tr.me td { color: var(--acc); font-weight: 800; }
     <p class="mut" id="nmMsg"></p>
     <div id="frOff" hidden>
       <h3>Seu código de amigo</h3>
-      <p class="mut">Mande este código pro seu amigo (pelo WhatsApp, por exemplo). Ele cola no jogo dele e você aparece na lista de amigos dele. Depois de bater recorde, mande o código de novo.</p>
+      <p class="mut">Mande este código pro seu amigo (pelo WhatsApp, por exemplo). Quando um adiciona o outro, os dois aparecem na lista um do outro. Os recordes e convites chegam sozinhos pela internet.</p>
       <div class="row2"><input id="myCode" readonly aria-label="Seu código de amigo"><button type="button" class="go" id="cpCode">Copiar</button></div>
       <h3>Adicionar amigo</h3>
       <div class="row2"><input id="frCode" autocomplete="off" placeholder="Cole aqui o código do seu amigo" aria-label="Código do amigo"><button type="button" id="frAddC">Adicionar</button></div>
@@ -1619,7 +1621,7 @@ function finishQuali() {
   showResults('Classificação: ' + WK.myPos + 'º no grid', 'Sua melhor volta: ' + fmt(my) + '. Quem fez a melhor volta larga no lugar mais no meio do gate.', all.map((x, i) => [(i + 1) + 'º', x.name + ' · ' + x.bike, fmt(x.t), x.me]));
   $('#bAgain').textContent = 'Ir para a corrida';
 }
-function finishRace() { wearAdd(.015); store(); CRW.value = 1;
+function finishRace() { setTimeout(frBroadcast, 1500); wearAdd(.015); store(); CRW.value = 1;
   state = 'done'; { const st = save.stats = save.stats || {}; st.races = (st.races || 0) + 1; } const all = [{ name: RD.name + (PEN.t ? ' (+' + PEN.t + 's punição)' : ''), bike: SP.name, me: true, t: ELIM.out ? null : raceT + PEN.t, prog: ELIM.out ? -1 : laps * TR.L }, ...bots.map(b => ({ name: b.rd.name, bike: b.sp.name, t: b.fin, prog: b.lap * TR.L + b.s, V: b.V }))];
   all.sort((a, b) => (a.t != null && b.t != null) ? a.t - b.t : a.t != null ? -1 : b.t != null ? 1 : b.prog - a.prog);
   const p = all.findIndex(x => x.me) + 1; PV.lastPos = p; const wkMsg = wkMoto(all); $('#bAgain').textContent = WK ? 'Largar a bateria 2' : 'Correr de novo'; const chMsg = CH.on ? champScore(all) : CAR.on ? careerScore(p, all) : ''; if (CAR.on) $('#bAgain').textContent = 'Voltar para a carreira'; if (p <= 3) { SND.cheer(1.5); achUnlock('pod'); } if (p === 1) save.stats.wins = (save.stats.wins || 0) + 1; { const st0 = save.stats; if (st0.km >= 100) achUnlock('km100'); if (st0.races >= 10) achUnlock('races10'); if (p === 1 && +save.diff === 3) achUnlock('pro'); if (+save.wx === 4 && !TD.stadium) achUnlock('fog'); if (p === 1 && ELIM.on) achUnlock('elim'); if (TMR.T >= 900 && !ELIM.out) achUnlock('timed'); if (p === 1 && !PEN.t && (st0.crash || 0) === PEN.c0 && laps >= 3) achUnlock('clean'); } if (p === 1) { achUnlock('win'); if (+save.tod === 2 && !TD.stadium) achUnlock('night'); } save.stats = save.stats || {}; const tk = save.stats.tracks = save.stats.tracks || []; if (!tk.includes(TD.id)) { tk.push(TD.id); store(); } if (TRACKS.every(t => tk.includes(t.id))) achUnlock('tracks'); if (CH.on && save.champ.round >= save.champ.tracks.length && champTable()[0].me) achUnlock('champ'); if (CAR.on && career().money >= 20000) achUnlock('rich'); ANN.say(p === 1 ? RD.name + ' vence a corrida!' : RD.name + ' termina em ' + ORD[p - 1] + ' lugar.', 1); if (CH.on) $('#bAgain').textContent = save.champ.round >= save.champ.tracks.length ? 'Ver o campeonato' : 'Próxima etapa'; podStart(all.slice(0, 3), () => showResults((CH.on ? 'Etapa ' + save.champ.round + ': ' : '') + p + 'º lugar', (wkMsg ? wkMsg + ' ' : '') + (chMsg || 'Tempo total ' + fmt(raceT + PEN.t)) + ' · Melhor volta ' + fmt(bestLapRun), all.map((x, i) => [(i + 1) + 'º', x.name + ' · ' + x.bike, x.t != null ? fmt(x.t) + (i && all[0].t != null ? '  (+' + (x.t - all[0].t).toFixed(2) + 's)' : '') : 'na pista', x.me])));
@@ -2117,16 +2119,33 @@ function bioTick(dt) { if (!TR || mode !== 'open' || JET.on || !['run', 'count']
   const b = BIO.L[bi], dc = dMat.uniforms.color.value, tgt = new THREE.Color(id !== 'grama' && b.dust ? b.dust : TD.dust); dc.lerp(tgt, Math.min(1, dt * 2));
   if (id === 'barro' && pl.gnd[0] && pl.thr > .4 && Math.abs(pl.d) > 40 && Math.random() < .5) clods(pl.cp[0], new V3(-Math.cos(pl.yaw), 0, Math.sin(pl.yaw)), 2, 3 + pl.vel.length() * .15); }
 /* ================= Amigos por código (funciona sem servidor) ================= */
-function frMyCode() { const b = {}; for (const k in (save.best || {})) { const t = k.split('|')[0], v = save.best[k]; if (v && (!b[t] || v < b[t])) b[t] = Math.round(v * 100) / 100; } const d = { n: save.pname || (RD && RD.name) || 'Piloto', u: myRider().num, b }; return 'FMX-' + btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/=+$/, ''); }
+function frMyCode() { const b = {}; for (const k in (save.best || {})) { const t = k.split('|')[0], v = save.best[k]; if (v && (!b[t] || v < b[t])) b[t] = Math.round(v * 100) / 100; } const d = { n: save.pname || (RD && RD.name) || 'Piloto', u: myRider().num, b, i: frId() }; return 'FMX-' + btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/=+$/, ''); }
 function frCodeShow() { const e = $('#myCode'); if (e) e.value = save.pname ? frMyCode() : 'Salve seu nome acima primeiro'; }
 function frRender() { const box = $('#frListO'); if (!box) return; box.innerHTML = ''; const L = save.frOff || []; if (!L.length) { const p = document.createElement('p'); p.className = 'mut'; p.textContent = 'Nenhum amigo ainda. Peça o código do seu amigo e cole acima.'; box.appendChild(p); return; }
   const mine = {}; for (const k in (save.best || {})) { const t = k.split('|')[0]; if (!mine[t] || save.best[k] < mine[t]) mine[t] = save.best[k]; }
   L.forEach((f, i) => { const d = document.createElement('div'); d.className = 'fr'; const b = document.createElement('b'); b.textContent = f.n + (f.u != null ? ' #' + f.u : ''); const sm = document.createElement('small'), fb = f.b && f.b[TD.id], mb = mine[TD.id]; sm.textContent = TD.name + ': ' + (fb ? 'melhor volta ' + fmt(fb) + (mb ? (mb < fb ? ' · você é mais rápido!' : ' · ele é mais rápido') : '') : 'ainda não correu aqui'); const acts = document.createElement('div'); acts.className = 'acts';
     const bt = (t, fn, go) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; if (go) x.className = 'go'; x.onclick = fn; acts.appendChild(x); };
-    bt(save.frRival === f.n ? 'Vai correr com você ✓' : 'Correr contra', () => { save.frRival = save.frRival === f.n ? null : f.n; store(); frRender(); }, 1); bt('Remover', () => { save.frOff.splice(i, 1); if (save.frRival === f.n) save.frRival = null; store(); frRender(); }); d.append(b, sm, acts); box.appendChild(d); }); }
+    if (f.i) bt('Convidar pra correr', () => { ntSend(f.i, { t: 'inv', track: save.track }); frToast('Convite enviado para ' + f.n + '. Quando aceitar, você recebe um aviso.', [], 5); }, 1); bt(save.frRival === f.n ? 'Vai correr com você ✓' : 'Correr contra', () => { save.frRival = save.frRival === f.n ? null : f.n; store(); frRender(); }, 1); bt('Remover', () => { save.frOff.splice(i, 1); if (save.frRival === f.n) save.frRival = null; store(); frRender(); }); d.append(b, sm, acts); box.appendChild(d); }); }
 function frAddCode() { const raw = ($('#frCode').value || '').trim(), m = raw.match(/FMX-([A-Za-z0-9+/]+)/), msg = t => $('#frMsgO').textContent = t; if (!m) return msg('Esse código não parece certo. Ele começa com FMX-'); let d; try { d = JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch (e) { return msg('Não consegui ler esse código. Copie ele inteiro de novo.'); } if (!d || !d.n) return msg('Código sem nome de piloto.');
-  const n = String(d.n).slice(0, 16), L = save.frOff = save.frOff || [], o = { n, u: d.u, b: d.b || {}, at: Date.now() }, i = L.findIndex(f => f.n === n); if (n === save.pname) return msg('Esse é o seu próprio código!'); if (i >= 0) L[i] = o; else L.push(o); store(); $('#frCode').value = ''; msg(i >= 0 ? n + ' foi atualizado.' : n + ' agora é seu amigo! Toque em "Correr contra" para ele entrar nas suas corridas.'); frRender(); }
+  const n = String(d.n).slice(0, 16), L = save.frOff = save.frOff || [], o = { n, u: d.u, b: d.b || {}, at: Date.now() }, i = L.findIndex(f => f.n === n); if (n === save.pname) return msg('Esse é o seu próprio código!'); if (d.i) o.i = String(d.i).slice(0, 24); if (i >= 0) L[i] = o; else L.push(o); store(); if (o.i) ntSend(o.i, { t: 'req' }); $('#frCode').value = ''; msg(i >= 0 ? n + ' foi atualizado.' : n + ' agora é seu amigo!' + (o.i ? ' Você também já aparece na lista dele(a).' : ' Toque em "Correr contra" para ele entrar nas suas corridas.')); frRender(); }
 function frRival(rd, i) { if (i !== 0 || !save.frRival || !['race', 'quali', 'elim'].includes(mode)) return rd; const f = (save.frOff || []).find(x => x.n === save.frRival); if (!f) return rd; return Object.assign({}, rd, { name: f.n, num: f.u != null ? f.u : rd.num }); }
+/* ---------- Amigos online sem servidor próprio: cada jogador tem uma caixa de mensagens no ntfy.sh (gratuito) ---------- */
+const NT = { es: null, seen: new Set(), url: 'https://ntfy.sh/' };
+function frId() { if (!save.fid) { const a = new Uint8Array(12); crypto.getRandomValues(a); save.fid = [...a].map(x => (x % 36).toString(36)).join(''); store(); } return save.fid; }
+function frMe() { const b = {}; for (const k in (save.best || {})) { const t = k.split('|')[0], v = save.best[k]; if (v && (!b[t] || v < b[t])) b[t] = Math.round(v * 100) / 100; } return { n: save.pname || (RD && RD.name) || 'Piloto', u: myRider().num, b, i: frId() }; }
+function ntSend(i, msg) { if (!i || window.claude) return; try { fetch(NT.url + 'fantasymx-' + i, { method: 'POST', body: JSON.stringify(Object.assign({ v: 1, from: frMe() }, msg)) }).catch(() => { }); } catch (e) { } }
+function frBroadcast() { if (!save.pname) return; (save.frOff || []).forEach(f => f.i && ntSend(f.i, { t: 'upd' })); }
+function frUpsert(fr) { if (!fr || !fr.n || !fr.i) return null; const L = save.frOff = save.frOff || [], n = String(fr.n).slice(0, 16), i = String(fr.i).slice(0, 24); let f = L.find(x => x.i === i) || L.find(x => x.n === n && !x.i); const nw = !f; if (!f) { f = {}; L.push(f); } Object.assign(f, { n, u: fr.u, b: fr.b || {}, i, at: Date.now() }); store(); frRender(); return nw; }
+function frToast(text, btns, secs) { const e = $('#frToast'); e.innerHTML = ''; e.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#1b1c22;color:#fff;border:2px solid #e9a750;border-radius:14px;padding:12px 16px;max-width:min(92vw,460px);box-shadow:0 10px 30px rgba(0,0,0,.5);font:600 15px system-ui,sans-serif;text-align:center';
+  const p = document.createElement('div'); p.textContent = text; e.appendChild(p); if (btns && btns.length) { const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-top:10px'; btns.forEach(([t, fn, go]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (go) b.className = 'go'; b.onclick = () => { e.hidden = true; fn && fn(); }; r.appendChild(b); }); e.appendChild(r); } e.hidden = false; clearTimeout(frToast.t); frToast.t = setTimeout(() => e.hidden = true, (secs || 30) * 1000); sfxTone(880, 1320, .15, .06, 'triangle'); }
+function frInvRace(track, n) { save.frRival = n; if (track && TRACKS.some(t => t.id === track)) save.track = track; store(); if (state !== 'menu') toMenu(); buildWorld(); previewVehicle(); startGame('race'); }
+function ntHandle(o) { if (!o || o.event !== 'message' || NT.seen.has(o.id)) return; NT.seen.add(o.id); save.ntLast = o.id; store(); let m; try { m = JSON.parse(o.message); } catch (e) { return; } if (!m || !m.from || m.from.i === save.fid) return; const age = Date.now() / 1000 - (o.time || 0), n = String(m.from.n || 'Amigo').slice(0, 16);
+  if (m.t === 'req') { const nw = frUpsert(m.from); if (nw) frToast(n + ' adicionou você como amigo(a)! Agora vocês estão na lista um do outro.', [['Legal', null, 1]], 12); }
+  else if (m.t === 'upd') frUpsert(m.from);
+  else if (m.t === 'inv' && age < 900) { frUpsert(m.from); const tr = TRACKS.find(t => t.id === m.track); frToast('🏁 ' + n + ' convidou você para correr' + (tr ? ' na pista ' + tr.name : '') + '!', [['Aceitar', () => { ntSend(m.from.i, { t: 'yes', track: m.track }); frInvRace(m.track, n); }, 1], ['Agora não', () => ntSend(m.from.i, { t: 'no' })]], 60); }
+  else if (m.t === 'yes' && age < 900) frToast(n + ' aceitou o convite! Bora correr?', [['Correr agora', () => frInvRace(m.track, n), 1], ['Depois', null]], 60);
+  else if (m.t === 'no') frToast(n + ' não pode correr agora.', [], 6); }
+function ntListen() { if (NT.es || window.claude || typeof EventSource === 'undefined') return; try { const es = NT.es = new EventSource(NT.url + 'fantasymx-' + frId() + '/sse?since=' + encodeURIComponent(save.ntLast || '12h')); es.onmessage = ev => { try { ntHandle(JSON.parse(ev.data)); } catch (e) { } }; } catch (e) { NT.es = null; } }
 /* ================= Extras 14: oficina, telão, transmissão, champanhe, torcida, neon, rios, capacetes dourados e editor de pista ================= */
 const WEAR = { k: 1 }, CRW = { value: 0 }, BCAM = { m: 4, t: 0 }, TEL = { rt: null, cam: null, mesh: null, ov: null, n: 0, ct: 0 }, NEON = { mesh: null, P: [] }, RIV = { list: [], msg: 0 }, GOLD = { list: [], g: null };
 const CHP = mkPool(500, new THREE.PointsMaterial({ color: 0xfff1b8, size: .09, transparent: true, opacity: .9, depthWrite: false }));
@@ -2686,7 +2705,7 @@ async function netInit() {
         claim: (key, name) => fs.runTransaction(async t => { const ref = fs.doc('names/' + key), sn = await t.get(ref); if (sn.exists && sn.data().uid !== id) return 'taken'; t.set(ref, { uid: id, name }); return 'ok'; }),
         watch: (field, cb) => fs.collection('amizades').where(field, '==', id).onSnapshot(q => cb(q.docs.map(d => Object.assign({ id: d.id }, d.data()))), () => netMsg('A lista de amigos parou de atualizar.', 'bad'))
       };
-    } else { netMsg('Seu nome fica salvo neste aparelho. Para adicionar amigos, use o código de amigo aqui embaixo.'); $('#netOn').hidden = false; $('#frOff').hidden = false; frCodeShow(); frRender(); return; }
+    } else { netMsg('Seu nome fica salvo neste aparelho. Para adicionar amigos, use o código de amigo aqui embaixo.'); $('#netOn').hidden = false; $('#frOff').hidden = false; frCodeShow(); frRender(); ntListen(); return; }
     NET.prof = await NET.api.get('players/' + NET.me);
     if (NET.prof) NET.api.upd('players/' + NET.me, { seen: Date.now() }).catch(() => { });
     NET.api.watch('a', l => { NET.links.a = l; renderFriends(); }); NET.api.watch('b', l => { NET.links.b = l; renderFriends(); });
@@ -2699,7 +2718,7 @@ async function setName() {
   if (NET.busy) return;
   if (raw.length < 3 || key.length < 3) return say('#nmMsg', 'Use pelo menos 3 letras ou números.', 'bad');
   if (!/^[A-Za-zÀ-ÿ0-9 ._-]+$/.test(raw)) return say('#nmMsg', 'Use só letras, números, espaço, ponto, traço ou _.', 'bad');
-  save.pname = raw; store(); RD = myRider(); if (PV && state === 'menu') previewVehicle(); refreshSummary(); frCodeShow(); if (!NET.api) return say('#nmMsg', 'Nome salvo! Agora você aparece como "' + raw + '" nas corridas e na classificação.', 'ok');
+  save.pname = raw; store(); RD = myRider(); if (PV && state === 'menu') previewVehicle(); refreshSummary(); frCodeShow(); frBroadcast(); if (!NET.api) return say('#nmMsg', 'Nome salvo! Agora você aparece como "' + raw + '" nas corridas e na classificação.', 'ok');
   if (NET.prof && NET.prof.key === key) { NET.busy = true; try { await NET.api.set('players/' + NET.me, Object.assign({}, NET.prof, { name: raw })); await NET.api.set('names/' + key, { uid: NET.me, name: raw }); NET.prof.name = raw; say('#nmMsg', 'Nome atualizado.', 'ok'); refreshSummary(); } catch { say('#nmMsg', 'Não deu para salvar agora.', 'bad'); } NET.busy = false; return; }
   NET.busy = true; say('#nmMsg', 'Verificando se o nome está livre…');
   try {
