@@ -1911,6 +1911,18 @@ function clodTick(dt) { for (let i = 0; i < CLODN; i++) { if (cLife[i] <= 0) con
 let markD = 0;
 function shiftGear(d) { if (!+save.manual || !SP || SP.ev || !(state === 'run' || state === 'count')) return; const GN = gearsOf(SP); pl.gear = clamp(pl.gear + d, 0, GN - 1); pl.shiftT = .2; vib(15); }
 ['tGup', 'tGdn'].forEach((id, k) => $('#' + id).addEventListener('pointerdown', e => { e.preventDefault(); shiftGear(k ? -1 : 1); }));
+/* ================= Pessoas de verdade (arte/pessoas: pessoa-*.glb, Mini Characters do Kenney, CC0) ================= */
+const PPLG = { list: null, loading: null, kits: [] };
+function bakePerson(gl) { const sc = gl.scene, clip = (gl.animations || []).find(a => a.name === 'idle') || (gl.animations || [])[0]; if (clip) { const mx = new THREE.AnimationMixer(sc); mx.clipAction(clip).play(); mx.setTime(.4); } sc.updateMatrixWorld(true);
+  const pos = [], uv = [], idx = [], v = new V3(); let mat = null;
+  sc.traverse(o => { if (!o.isMesh) return; mat = mat || o.material; const g = o.geometry, P = g.attributes.position, U = g.attributes.uv, b0 = pos.length / 3; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); if (o.isSkinnedMesh) o.boneTransform(i, v); v.applyMatrix4(o.matrixWorld); pos.push(v.x, v.y, v.z); uv.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0); } if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(b0 + g.index.getX(i)); else for (let i = 0; i < P.count; i++) idx.push(b0 + i); });
+  if (!pos.length) return null; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeBoundingBox(); const bb = geo.boundingBox, h = (bb.max.y - bb.min.y) || 1;
+  geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(1.4 / h, 1.4 / h, 1.4 / h); geo.computeVertexNormals();
+  const m = new THREE.MeshStandardMaterial({ map: mat && mat.map || null, color: mat && !mat.map ? mat.color : '#ffffff', roughness: .85 }); return { geo, mat: m }; }
+function loadPeople() { if (PPLG.loading) return PPLG.loading; PPLG.loading = (async () => { const art = await artFor('pessoas'), fs = art && art.filter(x => /^pessoa.*\.glb$/i.test(x.name)); if (!fs || !fs.length) return null;
+    if (!THREE.GLTFLoader) await loadJs('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js');
+    const L = await Promise.all(fs.map(f => new Promise(res => new THREE.GLTFLoader().load(f.url, res, undefined, () => res(null))))), out = []; for (const gl of L) { if (!gl) continue; try { const b = bakePerson(gl); if (b) out.push(b); } catch { } }
+    if (!out.length) return null; PPLG.list = out; PPLG.kits.forEach(k => k.upgrade()); return out; })().catch(() => null); return PPLG.loading; }
 /* ================= Pessoas da torcida: corpo, rosto, cabelo, boné, pele e roupas variadas ================= */
 let FACE_T = null;
 function faceTex() { if (FACE_T) return FACE_T; const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 128);
@@ -1922,7 +1934,7 @@ function faceTex() { if (FACE_T) return FACE_T; const c = document.createElement
   FACE_T = new THREE.CanvasTexture(c); FACE_T.anisotropy = 4; return FACE_T; }
 const PPL = { skin: ['#f3cfae', '#e6b58c', '#d39a6c', '#b67a4e', '#8d5a36', '#6a3f24', '#4a2a18'], hair: ['#151110', '#2b1d14', '#4a3020', '#7a5230', '#c9a060', '#e2c27a', '#a4452a', '#8a8a8a', '#e8e8e8'],
   shirt: ['#e3262f', '#1f5fd6', '#f2c200', '#f4f4f4', '#3fbf2a', '#ff6a00', '#222222', '#7b3ff2', '#ff4fa0', '#2a9aa6', '#0a2a66', '#8b1e2d', '#9aa3ad', '#d8c39a'], pants: ['#1d2a44', '#2a3d66', '#222222', '#5a4a3a', '#8a7a5a', '#3a3f45', '#4f6b8a', '#d9d4c8'] };
-function peopleKit(N, lite) { const g = new THREE.Group(), WM = o => new THREE.MeshStandardMaterial(Object.assign({ color: '#ffffff', roughness: .85 }, o)), seg = lite ? [7, 5] : [12, 9];
+function peopleKit(N, lite) { const rec = [], g = new THREE.Group(), WM = o => new THREE.MeshStandardMaterial(Object.assign({ color: '#ffffff', roughness: .85 }, o)), seg = lite ? [7, 5] : [12, 9];
   const mk = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.userData.n = 0; m.castShadow = !lite; g.add(m); return m; };
   const P = { legs: mk(new THREE.BoxGeometry(.3, .8, .2), WM(), N), shoe: mk(new THREE.BoxGeometry(.32, .08, .28), WM(), N), torso: mk(new THREE.CylinderGeometry(.2, .165, .58, lite ? 6 : 10), WM(), N), arm: mk(new THREE.BoxGeometry(.085, .52, .09), WM(), N * 2), hand: mk(new THREE.SphereGeometry(.05, 5, 4), WM(), N * 2),
     head: mk(new THREE.SphereGeometry(.125, seg[0] + 4, seg[1] + 2), WM({ map: faceTex() }), N), neck: mk(new THREE.CylinderGeometry(.055, .06, .1, 6), WM(), N),
@@ -1933,7 +1945,7 @@ function peopleKit(N, lite) { const g = new THREE.Group(), WM = o => new THREE.M
   const pick = (a, r) => a[Math.floor(r * a.length) % a.length];
   function add(x, y, z, yaw, rnd) { if (P.legs.userData.n >= N) return; const r = rnd || Math.random, kid = r() < .12, h = kid ? .6 + r() * .12 : .9 + r() * .22, w = kid ? .95 : .85 + r() * .45, fem = r() < .45;
     const skin = pick(PPL.skin, r()), hair = pick(PPL.hair, r()), shirt = pick(PPL.shirt, r()), pants = pick(PPL.pants, r()), pose = r(), style = r();
-    q.setFromAxisAngle(v.set(0, 1, 0), yaw); M0.compose(v.set(x, y, z), q, sc.set(h, h, h));
+    rec.push([x, y, z, yaw, h, r()]); q.setFromAxisAngle(v.set(0, 1, 0), yaw); M0.compose(v.set(x, y, z), q, sc.set(h, h, h));
     put(P.legs, pants, 0, .4, 0, 0, 0, w * (fem ? .92 : 1), 1, 1); put(P.shoe, r() < .5 ? '#f2f2f2' : '#222222', 0, .04, .03);
     put(P.torso, shirt, 0, 1.09, 0, 0, 0, w * (fem ? .92 : 1), 1, fem ? .9 : 1); if (w > 1.15) put(P.belly, shirt, 0, 1.0, .06, 0, 0, w * .9, .9, .8);
     put(P.neck, skin, 0, 1.42, 0); put(P.head, skin, 0, 1.56, 0, 0, 0, 1, 1.08, 1);
@@ -1944,8 +1956,11 @@ function peopleKit(N, lite) { const g = new THREE.Group(), WM = o => new THREE.M
     else if (style < .24 && !fem) { }
     else { put(P.hairS, hair, 0, 1.585, -.008, -.12, 0, 1, fem ? 1.05 : .95, 1); if (fem && style < .7) put(P.hairB, hair, 0, 1.43, -.085, .08, 0, 1, style < .45 ? 1.5 : 1); else if (fem) put(P.bun, hair, 0, 1.62, -.12); }
     return 1; }
-  function done() { for (const k in P) { const m = P[k]; m.count = m.userData.n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (!m.count) m.visible = false; } }
-  return { g, add, done }; }
+  let up = false; function upgrade() { if (up || lite || !PPLG.list || !rec.length) return; up = true; const L = PPLG.list, by = L.map(() => []); rec.forEach(r0 => by[Math.floor(r0[5] * L.length) % L.length].push(r0)); const M4 = new THREE.Matrix4(), q2 = new THREE.Quaternion(), C2 = new THREE.Color(), Y = new V3(0, 1, 0);
+    by.forEach((list, k) => { if (!list.length) return; const im = new THREE.InstancedMesh(L[k].geo, L[k].mat, list.length); list.forEach((r0, i) => { q2.setFromAxisAngle(Y, r0[3]); M4.compose(v.set(r0[0], r0[1], r0[2]), q2, sc.set(r0[4], r0[4], r0[4])); im.setMatrixAt(i, M4); const b = .82 + Math.random() * .25; im.setColorAt(i, C2.setRGB(b, b, b)); }); im.castShadow = true; im.receiveShadow = true; g.add(im); });
+    for (const k in P) P[k].visible = false; }
+  function done() { PPLG.kits = PPLG.kits.filter(k => k.g.parent); PPLG.kits.push(kit); upgrade(); for (const k in P) { const m = P[k]; m.count = m.userData.n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (!m.count) m.visible = false; } }
+  const kit = { g, add, done, upgrade }; return kit; }
 /* ================= Extras 12: mountain bike, jet ski e biomas no mundo aberto ================= */
 function attachMTB(V) { if (V.mtbOn) return; V.mtbOn = 1; (V.bikeParts || []).forEach(o => o.visible = false); V.bk = true;
   const sp = V.sp, br = (sp.brandOv || BRANDS.find(b => b.id === sp.brand.id) || sp.brand), vis = V.vis, fM = new THREE.MeshPhysicalMaterial({ color: CL(br.col), roughness: .3, clearcoat: .9, clearcoatRoughness: .1 }), sM = new THREE.MeshPhysicalMaterial({ color: CL(br.sec), roughness: .35, clearcoat: .6 }), dM = M('#1b1c1f', .5, .4), mM = M('#b9bec6', .3, .8), tM = M('#141414', .92), gM = M('#d4a020', .35, .6);
@@ -2454,7 +2469,7 @@ $('#pReal').onclick = () => preset({ airA: 0, damp: 1, map: 1, rutP: 1, diff: 3,
 optTabs(); $('#oSens').value = save.sens ?? 1; $('#oSens').onchange = e => { save.sens = +e.target.value; store(); }; $('#oFat').value = save.fat ?? 0; $('#oFat').onchange = e => { save.fat = +e.target.value; store(); }; $('#oSlow').value = save.slow ?? 1; $('#oSlow').onchange = e => { save.slow = +e.target.value; store(); };
 $('#oWear').value = save.wear ?? 1; $('#oWear').onchange = e => { save.wear = +e.target.value; store(); };
 $('#oQ').value = save.q; $('#oCam').value = save.cam; $('#oLaps').value = save.laps; $('#oBots').value = save.bots; $('#oSnd').value = save.snd; $('#oMan').value = save.manual || 0; $('#oClu').value = save.clutch || 0; $('#oClu').onchange = e => { save.clutch = +e.target.value; store(); }; $('#oPost').value = save.post ?? 1; $('#oPost').onchange = e => { save.post = +e.target.value; store(); }; $('#oMan').onchange = e => { save.manual = +e.target.value; store(); };
-$('#oQ').onchange = e => { save.q = e.target.value; store(); resize(); buildWorld(); previewVehicle(); if (save.q !== 'low') { loadNature().then(() => natApply()); loadXbot().then(g => { if (g && PV && state === 'menu') attachXbot(PV); }); loadBikeModel().then(g => { if (g && PV && state === 'menu') attachBike(PV); }); } };
+$('#oQ').onchange = e => { save.q = e.target.value; store(); resize(); buildWorld(); previewVehicle(); if (save.q !== 'low') { loadNature().then(() => natApply()); loadPeople(); loadXbot().then(g => { if (g && PV && state === 'menu') attachXbot(PV); }); loadBikeModel().then(g => { if (g && PV && state === 'menu') attachBike(PV); }); } };
 $('#oCam').onchange = e => { save.cam = +e.target.value; store(); }; $('#oLaps').onchange = e => { save.laps = +e.target.value; store(); }; $('#oBots').onchange = e => { save.bots = +e.target.value; store(); }; $('#oSnd').onchange = e => { save.snd = +e.target.value; store(); SND.vol(); };
 let pausedFrom = null; function togglePause() { SND.roost(0); if (state === 'photo') return photoExit(); if (state === 'pause') { state = pausedFrom; $('#pause').hidden = true; last = performance.now(); } else if (['run', 'count', 'crash'].includes(state)) { pausedFrom = state; state = 'pause'; $('#pause').hidden = false; pauseStand(); SND.update(1500, 0, 0, false); } }
 $('#pbtn').onclick = togglePause; $('#bResume').onclick = togglePause; $('#bRestart').onclick = () => CHL.id ? startChal(CHL.id) : startGame(CH.on ? 'champ' : CAR.on ? 'career' : ELIM.on ? 'elim' : STP.on ? 'start' : JET.last ? 'jet' : WP.on ? 'wp' : mode); $('#bQuit').onclick = toMenu; $('#bAgain').onclick = () => { if (CHL.id) { startChal(CHL.id); return; } if (CAR.on) { toMenu(); showUI('career'); renderCareer(); return; } if (CH.on) { toMenu(); showUI('champ'); renderChamp(); return; } startGame(WK && WK.phase === 'race' ? 'race' : mode === 'quali' ? 'weekend' : JET.last ? 'jet' : WP.on ? 'wp' : mode); }; $('#bMenu').onclick = toMenu; $('#bReplay').onclick = startReplay; $('#rpExit').onclick = endReplay; $('#rpCamB').onclick = () => { RP.mode = (RP.mode + 1) % 3; RP.camS = null; RP.snap = true; $('#rpCam').textContent = ['Câmera de TV', 'Câmera atrás', 'Helicóptero'][RP.mode]; };
@@ -2745,7 +2760,7 @@ function renderFrame(t) {
   renderer.setRenderTarget(null); renderer.render(POST.scene, POST.cam);
 }
 function boot() {
-  resize(); buildWorld(); previewVehicle(); showUI('main'); netInit(); if (save.q !== 'low') { loadNature().then(() => natApply()); loadXbot().then(g => { if (g && PV && !rag) { attachXbot(PV); bots.forEach(b => attachXbot(b.V, true)); } }); loadAnims(); loadBikeModel().then(g => { if (g && PV) { attachBike(PV); bots.forEach(b => attachBike(b.V, true)); } }); } $('#loading').hidden = true; requestAnimationFrame(t => { last = t; frame(t); });
+  resize(); buildWorld(); previewVehicle(); showUI('main'); netInit(); if (save.q !== 'low') { loadNature().then(() => natApply()); loadPeople(); loadXbot().then(g => { if (g && PV && !rag) { attachXbot(PV); bots.forEach(b => attachXbot(b.V, true)); } }); loadAnims(); loadBikeModel().then(g => { if (g && PV) { attachBike(PV); bots.forEach(b => attachBike(b.V, true)); } }); } $('#loading').hidden = true; requestAnimationFrame(t => { last = t; frame(t); });
 }
 { const tips = ['Dica: segure F antes da rampa e solte na boca do salto para voar mais alto.', 'Dica: na placa de 5, encha o giro; o gate cai a qualquer momento.', 'Dica: T limpa os óculos quando a lama sujar a tela.', 'Dica: freie antes da curva, não no meio dela.', 'Dica: aterrisse com as duas rodas na descida do salto.', 'Dica: whip + corpo para frente logo depois da rampa = scrub.', 'Dica: segurar o giro no talo esquenta o motor.']; const sm = document.createElement('small'); sm.textContent = tips[Math.floor(Math.random() * tips.length)]; $('#loading').appendChild(sm); }
 if (window.THREE) setTimeout(boot, 30); else $('#loading').textContent = 'Não foi possível carregar o motor 3D. Verifique a internet e recarregue.';
