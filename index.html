@@ -370,6 +370,15 @@ tr.me td { color: var(--acc); font-weight: 800; }
     <p class="mut">Cada nome tem um dono só. Se "Bruno" já existir, escolha algo como "Bruno7" ou "BrunoMX".</p>
     <div class="row2"><input id="nmIn" maxlength="16" autocomplete="off" placeholder="Ex.: Bruno" aria-label="Seu nome de piloto"><button type="button" class="go" id="nmBtn">Salvar</button></div>
     <p class="mut" id="nmMsg"></p>
+    <div id="frOff" hidden>
+      <h3>Seu código de amigo</h3>
+      <p class="mut">Mande este código pro seu amigo (pelo WhatsApp, por exemplo). Ele cola no jogo dele e você aparece na lista de amigos dele. Depois de bater recorde, mande o código de novo.</p>
+      <div class="row2"><input id="myCode" readonly aria-label="Seu código de amigo"><button type="button" class="go" id="cpCode">Copiar</button></div>
+      <h3>Adicionar amigo</h3>
+      <div class="row2"><input id="frCode" autocomplete="off" placeholder="Cole aqui o código do seu amigo" aria-label="Código do amigo"><button type="button" id="frAddC">Adicionar</button></div>
+      <p class="mut" id="frMsgO"></p>
+      <h3>Seus amigos</h3><div id="frListO"></div>
+    </div>
     <div id="frArea" hidden>
       <h3>Adicionar amigo</h3>
       <div class="row2"><input id="frIn" maxlength="16" autocomplete="off" placeholder="Nome do piloto do seu amigo" aria-label="Nome do amigo"><button type="button" id="frBtn">Adicionar</button></div>
@@ -1492,7 +1501,7 @@ function makeBots(n, roster) {
   const pool = RIDERS.filter(r => r.id !== RD.id), cat = SP.cat === 'atv' ? ['atv'] : SP.cat === 'mtb' ? ['mtb'] : SP.ev ? ['eletrica'] : SP.cat === 'mini' ? ['mini'] : SP.cat === 'pit' ? ['pit'] : SP.cat === 'classica' ? ['classica'] : ['cross', 'enduro'];
   const models = ALL.filter(s => cat.includes(s.cat) && s.name !== SP.name);
   for (let i = 0; i < n; i++) {
-    const R0 = roster && roster[i], sp = R0 ? R0.sp : models[(i * 3 + 1) % models.length], rd = R0 ? R0.rd : pool[i % pool.length], V = buildVehicle(sp, rd); scene.add(V.root); attachXbot(V, true);
+    const R0 = roster && roster[i], sp = R0 ? R0.sp : models[(i * 3 + 1) % models.length], rd = frRival(R0 ? R0.rd : pool[i % pool.length], i), V = buildVehicle(sp, rd); scene.add(V.root); attachXbot(V, true);
     if (+(save.tags ?? 1)) { const tag = nameTag(rd); tag.position.set(0, 2.15, 0); V.root.add(tag); V.tag = tag; }
     bots.push({ V, sp, rd, s: 0, d: 0, dT: 0, v: 0, y: 0, vy: 0, air: 0, lap: 0, fin: null, skill: (R0 ? R0.skill : .8 + (i % 4) * .045 + Math.random() * .04) * DIFFK[+(save.diff ?? 1)], pers: (PERS[rd.id] || ['equilibrado'])[0], whip: 0, wt: 0, sp0: 0, susp: 0, spin: 0 });
   }
@@ -2107,6 +2116,17 @@ function bioTick(dt) { if (!TR || mode !== 'open' || JET.on || !['run', 'count']
   BIO.mu = lerp(.75, mu, far); BIO.rr = lerp(.06, rr, far); const id = far > .7 && BIO.W[bi] > .55 ? BIO.L[bi].id : 'grama'; if (id !== BIO.last) { BIO.last = id; if (id !== 'grama') { const b = BIO.L[bi]; popTrick('Região: ' + b.n, b.tip); } }
   const b = BIO.L[bi], dc = dMat.uniforms.color.value, tgt = new THREE.Color(id !== 'grama' && b.dust ? b.dust : TD.dust); dc.lerp(tgt, Math.min(1, dt * 2));
   if (id === 'barro' && pl.gnd[0] && pl.thr > .4 && Math.abs(pl.d) > 40 && Math.random() < .5) clods(pl.cp[0], new V3(-Math.cos(pl.yaw), 0, Math.sin(pl.yaw)), 2, 3 + pl.vel.length() * .15); }
+/* ================= Amigos por código (funciona sem servidor) ================= */
+function frMyCode() { const b = {}; for (const k in (save.best || {})) { const t = k.split('|')[0], v = save.best[k]; if (v && (!b[t] || v < b[t])) b[t] = Math.round(v * 100) / 100; } const d = { n: save.pname || (RD && RD.name) || 'Piloto', u: myRider().num, b }; return 'FMX-' + btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/=+$/, ''); }
+function frCodeShow() { const e = $('#myCode'); if (e) e.value = save.pname ? frMyCode() : 'Salve seu nome acima primeiro'; }
+function frRender() { const box = $('#frListO'); if (!box) return; box.innerHTML = ''; const L = save.frOff || []; if (!L.length) { const p = document.createElement('p'); p.className = 'mut'; p.textContent = 'Nenhum amigo ainda. Peça o código do seu amigo e cole acima.'; box.appendChild(p); return; }
+  const mine = {}; for (const k in (save.best || {})) { const t = k.split('|')[0]; if (!mine[t] || save.best[k] < mine[t]) mine[t] = save.best[k]; }
+  L.forEach((f, i) => { const d = document.createElement('div'); d.className = 'fr'; const b = document.createElement('b'); b.textContent = f.n + (f.u != null ? ' #' + f.u : ''); const sm = document.createElement('small'), fb = f.b && f.b[TD.id], mb = mine[TD.id]; sm.textContent = TD.name + ': ' + (fb ? 'melhor volta ' + fmt(fb) + (mb ? (mb < fb ? ' · você é mais rápido!' : ' · ele é mais rápido') : '') : 'ainda não correu aqui'); const acts = document.createElement('div'); acts.className = 'acts';
+    const bt = (t, fn, go) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = t; if (go) x.className = 'go'; x.onclick = fn; acts.appendChild(x); };
+    bt(save.frRival === f.n ? 'Vai correr com você ✓' : 'Correr contra', () => { save.frRival = save.frRival === f.n ? null : f.n; store(); frRender(); }, 1); bt('Remover', () => { save.frOff.splice(i, 1); if (save.frRival === f.n) save.frRival = null; store(); frRender(); }); d.append(b, sm, acts); box.appendChild(d); }); }
+function frAddCode() { const raw = ($('#frCode').value || '').trim(), m = raw.match(/FMX-([A-Za-z0-9+/]+)/), msg = t => $('#frMsgO').textContent = t; if (!m) return msg('Esse código não parece certo. Ele começa com FMX-'); let d; try { d = JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch (e) { return msg('Não consegui ler esse código. Copie ele inteiro de novo.'); } if (!d || !d.n) return msg('Código sem nome de piloto.');
+  const n = String(d.n).slice(0, 16), L = save.frOff = save.frOff || [], o = { n, u: d.u, b: d.b || {}, at: Date.now() }, i = L.findIndex(f => f.n === n); if (n === save.pname) return msg('Esse é o seu próprio código!'); if (i >= 0) L[i] = o; else L.push(o); store(); $('#frCode').value = ''; msg(i >= 0 ? n + ' foi atualizado.' : n + ' agora é seu amigo! Toque em "Correr contra" para ele entrar nas suas corridas.'); frRender(); }
+function frRival(rd, i) { if (i !== 0 || !save.frRival || !['race', 'quali', 'elim'].includes(mode)) return rd; const f = (save.frOff || []).find(x => x.n === save.frRival); if (!f) return rd; return Object.assign({}, rd, { name: f.n, num: f.u != null ? f.u : rd.num }); }
 /* ================= Extras 14: oficina, telão, transmissão, champanhe, torcida, neon, rios, capacetes dourados e editor de pista ================= */
 const WEAR = { k: 1 }, CRW = { value: 0 }, BCAM = { m: 4, t: 0 }, TEL = { rt: null, cam: null, mesh: null, ov: null, n: 0, ct: 0 }, NEON = { mesh: null, P: [] }, RIV = { list: [], msg: 0 }, GOLD = { list: [], g: null };
 const CHP = mkPool(500, new THREE.PointsMaterial({ color: 0xfff1b8, size: .09, transparent: true, opacity: .9, depthWrite: false }));
@@ -2576,7 +2596,7 @@ function showUI(which) { $('#tClu').hidden = +save.clutch !== 1 || curSpec().ev;
 let touched = false; addEventListener('touchstart', () => { touched = true; }, { passive: true });
 $$('[data-go]').forEach(b => b.addEventListener('click', () => { showUI(b.dataset.go); if (b.dataset.go === 'garage') renderGarage(); if (b.dataset.go === 'riders') renderRiders(); if (b.dataset.go === 'tracks') renderTracks(); if (b.dataset.go === 'editor') edInit(); if (b.dataset.go === 'garage') setTimeout(wearUI, 0); if (b.dataset.go === 'friends') renderFriends(); if (b.dataset.go === 'credits') renderCredits(); if (b.dataset.go === 'champ') renderChamp(); if (b.dataset.go === 'career') renderCareer(); if (b.dataset.go === 'look') renderLook(); if (b.dataset.go === 'chal') renderChal(); if (b.dataset.go === 'ach') renderAch(); }));
 $$('[data-mode]').forEach(b => b.addEventListener('click', () => { CHL.daily = null; startGame(b.dataset.mode); }));
-function refreshSummary() { $('#sPlayer').textContent = NET.prof && NET.prof.name ? NET.prof.name : 'sem nome ainda'; const sp = curSpec(); $('#sMoto').textContent = sp.name + ' · ' + CATS[sp.cat]; $('#sRider').textContent = curRider().name; $('#sTrack').textContent = curTrackDef().name; }
+function refreshSummary() { $('#sPlayer').textContent = NET.prof && NET.prof.name ? NET.prof.name : save.pname || 'sem nome ainda'; const sp = curSpec(); $('#sMoto').textContent = sp.name + ' · ' + CATS[sp.cat]; $('#sRider').textContent = curRider().name; $('#sTrack').textContent = curTrackDef().name; }
 let gBrand = null, gCat = 'all';
 function renderGarage() {
   const sp = curSpec(); if (!gBrand) gBrand = sp.brand.id; const bx = $('#brands'); bx.innerHTML = '';
@@ -2666,7 +2686,7 @@ async function netInit() {
         claim: (key, name) => fs.runTransaction(async t => { const ref = fs.doc('names/' + key), sn = await t.get(ref); if (sn.exists && sn.data().uid !== id) return 'taken'; t.set(ref, { uid: id, name }); return 'ok'; }),
         watch: (field, cb) => fs.collection('amizades').where(field, '==', id).onSnapshot(q => cb(q.docs.map(d => Object.assign({ id: d.id }, d.data()))), () => netMsg('A lista de amigos parou de atualizar.', 'bad'))
       };
-    } else { netMsg('Seu nome fica salvo neste aparelho. Adicionar amigos ainda precisa do servidor (no link do Claude já funciona).'); $('#netOn').hidden = false; return; }
+    } else { netMsg('Seu nome fica salvo neste aparelho. Para adicionar amigos, use o código de amigo aqui embaixo.'); $('#netOn').hidden = false; $('#frOff').hidden = false; frCodeShow(); frRender(); return; }
     NET.prof = await NET.api.get('players/' + NET.me);
     if (NET.prof) NET.api.upd('players/' + NET.me, { seen: Date.now() }).catch(() => { });
     NET.api.watch('a', l => { NET.links.a = l; renderFriends(); }); NET.api.watch('b', l => { NET.links.b = l; renderFriends(); });
@@ -2679,7 +2699,7 @@ async function setName() {
   if (NET.busy) return;
   if (raw.length < 3 || key.length < 3) return say('#nmMsg', 'Use pelo menos 3 letras ou números.', 'bad');
   if (!/^[A-Za-zÀ-ÿ0-9 ._-]+$/.test(raw)) return say('#nmMsg', 'Use só letras, números, espaço, ponto, traço ou _.', 'bad');
-  save.pname = raw; store(); RD = myRider(); if (PV && state === 'menu') previewVehicle(); if (!NET.api) return say('#nmMsg', 'Nome salvo! Agora você aparece como "' + raw + '" nas corridas e na classificação.', 'ok');
+  save.pname = raw; store(); RD = myRider(); if (PV && state === 'menu') previewVehicle(); refreshSummary(); frCodeShow(); if (!NET.api) return say('#nmMsg', 'Nome salvo! Agora você aparece como "' + raw + '" nas corridas e na classificação.', 'ok');
   if (NET.prof && NET.prof.key === key) { NET.busy = true; try { await NET.api.set('players/' + NET.me, Object.assign({}, NET.prof, { name: raw })); await NET.api.set('names/' + key, { uid: NET.me, name: raw }); NET.prof.name = raw; say('#nmMsg', 'Nome atualizado.', 'ok'); refreshSummary(); } catch { say('#nmMsg', 'Não deu para salvar agora.', 'bad'); } NET.busy = false; return; }
   NET.busy = true; say('#nmMsg', 'Verificando se o nome está livre…');
   try {
@@ -2731,7 +2751,7 @@ function renderFriends() {
 }
 let bestBusy = false;
 async function netSaveBests() { if (!NET.api || !NET.prof || bestBusy) return; bestBusy = true; try { await NET.api.upd('players/' + NET.me, { best: save.best, free: save.bestFree, seen: Date.now() }); } catch { } bestBusy = false; }
-$('#nmBtn').onclick = setName; $('#models').addEventListener('click', () => setTimeout(wearUI, 0)); $('#uFix').onclick = () => { const n = curSpec().name; if (save.wear) save.wear[n] = 0; store(); wearUI(); sfxTone(600, 1200, .2, .08, 'triangle'); $('#uWear').textContent = 'Moto revisada: motor, embreagem e suspensão novinhos!'; }; $('#nmIn').value = save.pname || ''; $('#frBtn').onclick = addFriend;
+$('#nmBtn').onclick = setName; $('#frAddC').onclick = frAddCode; $('#cpCode').onclick = () => { const e = $('#myCode'); e.select(); try { navigator.clipboard.writeText(e.value); } catch (x) { document.execCommand('copy'); } $('#frMsgO').textContent = 'Código copiado! Agora cole na conversa com seu amigo.'; }; $('#models').addEventListener('click', () => setTimeout(wearUI, 0)); $('#uFix').onclick = () => { const n = curSpec().name; if (save.wear) save.wear[n] = 0; store(); wearUI(); sfxTone(600, 1200, .2, .08, 'triangle'); $('#uWear').textContent = 'Moto revisada: motor, embreagem e suspensão novinhos!'; }; $('#nmIn').value = save.pname || ''; $('#frBtn').onclick = addFriend;
 $('#nmIn').addEventListener('keydown', e => { if (e.key === 'Enter') setName(); }); $('#frIn').addEventListener('keydown', e => { if (e.key === 'Enter') addFriend(); });
 
 /* ================= Céu real (HDRI do Poly Haven, arquivo .hdr na pasta arte) ================= */
