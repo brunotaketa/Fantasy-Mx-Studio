@@ -248,7 +248,8 @@ tr.me td { color: var(--acc); font-weight: 800; }
 
 <section class="panel" id="options" hidden>
   <div class="top"><button type="button" data-go="main">← Voltar</button><h2>Opções</h2></div>
-  <div class="opt"><label>Ajuste rápido</label><span style="display:flex;gap:6px"><button type="button" id="pEasy">Modo fácil</button><button type="button" id="pSim">Modo simulação</button><button type="button" id="pReal" class="go">Realismo máximo</button></span></div>
+  <div class="opt" style="grid-template-columns:1fr"><label>Ajuste rápido</label><span style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" id="pEasy">Modo fácil</button><button type="button" id="pSim">Modo simulação</button><button type="button" id="pReal" class="go">Realismo máximo</button></span></div>
+  <div id="oTabs" style="display:flex;flex-wrap:wrap;gap:6px"></div>
   <div class="opt"><label for="oQ">Gráficos</label><select id="oQ"><option value="low">Celular (leve)</option><option value="mid">Normal</option><option value="high">Alta</option><option value="4k">4K (3840 px)</option><option value="8k">8K (7680 px)</option></select></div>
   <p class="mut" id="resInfo"></p>
   <div class="opt"><label for="oPost">Efeitos de cinema</label><select id="oPost"><option value="1">Ligados</option><option value="0">Desligados</option></select></div>
@@ -274,6 +275,7 @@ tr.me td { color: var(--acc); font-weight: 800; }
   <div class="opt"><label for="oTilt">Câmera inclina com a moto</label><select id="oTilt"><option value="0">Não</option><option value="1">Sim</option></select></div>
   <div class="opt"><label for="oLb">Tabela de posições ao vivo</label><select id="oLb"><option value="1">Mostrar</option><option value="0">Esconder</option></select></div>
   <div class="opt"><label for="oTel">Telemetria na tela</label><select id="oTel"><option value="0">Esconder</option><option value="1">Mostrar</option></select></div>
+  <div class="opt"><label for="oSens">Sensibilidade da direção</label><select id="oSens"><option value="0">Baixa</option><option value="1">Normal</option><option value="2">Alta</option></select></div>
   <div class="opt"><label for="oDamp">Amortecedor de direção</label><select id="oDamp"><option value="0">Leve (direção rápida)</option><option value="1">Médio</option><option value="2">Firme (mais estável)</option></select></div>
   <div class="opt"><label for="oMap">Mapa do motor</label><select id="oMap"><option value="0">Suave (bom na lama)</option><option value="1">Normal</option><option value="2">Agressivo</option></select></div>
   <div class="opt"><label for="oRut">Sulcos puxam a moto</label><select id="oRut"><option value="1">Sim</option><option value="0">Não</option></select></div>
@@ -415,35 +417,41 @@ const fmt = t => { if (t == null) return '—'; const m = Math.floor(t / 60), s 
 const V3 = THREE.Vector3;
 
 /* ================= Dados: marcas, motos, pilotos e pistas ================= */
-const CATS = { cross: 'Motocross', mini: 'Mini', enduro: 'Enduro / Off-road', trilha: 'Trilha', bigtrail: 'Big Trail', atv: 'Quadriciclo', eletrica: 'Elétrica' };
+const CATS = { cross: 'Motocross', mini: 'Mini', enduro: 'Enduro / Off-road', trilha: 'Trilha', bigtrail: 'Big Trail', atv: 'Quadriciclo', eletrica: 'Elétrica', classica: 'Clássica 2T', pit: 'Pit bike' };
 const BRANDS = [
-  { id: 'ferox', name: 'Ferox', from: 'Áustria', col: '#ff6a00', sec: '#18181c', m: [['Ferox 50 Mini', 'mini', 50, 2], ['Ferox 65 Mini', 'mini', 65, 2], ['Ferox 85 Cross', 'mini', 85, 2], ['Ferox 125 Cross', 'cross', 125, 2], ['Ferox 250 Cross', 'cross', 250, 4], ['Ferox 350 Cross', 'cross', 350, 4], ['Ferox 450 Cross', 'cross', 450, 4], ['Ferox 300 Enduro', 'enduro', 300, 2], ['Ferox 500 Enduro', 'enduro', 500, 4], ['Ferox 890 Aventura', 'bigtrail', 890, 4], ['Ferox 1290 Aventura', 'bigtrail', 1290, 4], ['Ferox 525 Quad', 'atv', 525, 4]] },
-  { id: 'rubra', name: 'Rubra', from: 'Japão', col: '#e3101b', sec: '#f2f2f2', m: [['Rubra 110 Kids', 'mini', 110, 4], ['Rubra 150 Cross', 'mini', 150, 4], ['Rubra 230 Trilha', 'trilha', 230, 4], ['Rubra 250 Cross', 'cross', 250, 4], ['Rubra 450 Cross', 'cross', 450, 4], ['Rubra 450 Enduro', 'enduro', 450, 4], ['Rubra 300 Trilha', 'trilha', 300, 4], ['Rubra 1100 Aventura', 'bigtrail', 1100, 4], ['Rubra 420 Quad', 'atv', 420, 4]] },
-  { id: 'azura', name: 'Azura', from: 'Japão', col: '#1a4fd6', sec: '#f2f2f2', m: [['Azura 65 Mini', 'mini', 65, 2], ['Azura 85 Cross', 'mini', 85, 2], ['Azura 125 Cross', 'cross', 125, 2], ['Azura 250 Cross', 'cross', 250, 4], ['Azura 450 Cross', 'cross', 450, 4], ['Azura 250 Enduro', 'enduro', 250, 4], ['Azura 250 Trilha', 'trilha', 250, 4], ['Azura 700 Aventura', 'bigtrail', 700, 4], ['Azura 700 Quad', 'atv', 700, 4]] },
-  { id: 'verdan', name: 'Verdan', from: 'Japão', col: '#3fbf2a', sec: '#121212', m: [['Verdan 110 Mini', 'mini', 110, 4], ['Verdan 140 Trilha', 'trilha', 140, 4], ['Verdan 250 Cross', 'cross', 250, 4], ['Verdan 450 Cross', 'cross', 450, 4], ['Verdan 300 Trilha', 'trilha', 300, 4], ['Verdan 650 Aventura', 'bigtrail', 650, 4], ['Verdan 450 Quad', 'atv', 450, 4]] },
-  { id: 'nordvik', name: 'Nordvik', from: 'Suécia', col: '#f4f4f4', sec: '#1d3f8f', m: [['Nordvik 65 Mini', 'mini', 65, 2], ['Nordvik 85 Cross', 'mini', 85, 2], ['Nordvik 125 Cross', 'cross', 125, 2], ['Nordvik 250 Cross', 'cross', 250, 2], ['Nordvik 450 Cross', 'cross', 450, 4], ['Nordvik 300 Enduro', 'enduro', 300, 2], ['Nordvik 701 Aventura', 'bigtrail', 701, 4]] },
-  { id: 'brava', name: 'Brava', from: 'Espanha', col: '#c8102e', sec: '#151515', m: [['Brava 65 Mini', 'mini', 65, 2], ['Brava 250 Cross', 'cross', 250, 4], ['Brava 350 Enduro', 'enduro', 350, 4], ['Brava 450 Cross', 'cross', 450, 4], ['Brava 300 Enduro', 'enduro', 300, 2]] },
-  { id: 'tropeiro', name: 'Tropeiro', from: 'Brasil', col: '#f2c200', sec: '#151515', m: [['Tropeiro 90 Mini', 'mini', 90, 4], ['Tropeiro 125 Trilha', 'trilha', 125, 4], ['Tropeiro 150 Cross', 'cross', 150, 4], ['Tropeiro 250 Cross', 'cross', 250, 4], ['Tropeiro 250 Quad', 'atv', 250, 4]] },
+  { id: 'ferox', name: 'Ferox', from: 'Áustria', col: '#ff6a00', sec: '#18181c', m: [['Ferox 50 Mini', 'mini', 50, 2], ['Ferox 65 Mini', 'mini', 65, 2], ['Ferox 85 Cross', 'mini', 85, 2], ['Ferox 125 Cross', 'cross', 125, 2], ['Ferox 250 Cross', 'cross', 250, 4], ['Ferox 350 Cross', 'cross', 350, 4], ['Ferox 450 Cross', 'cross', 450, 4], ['Ferox 300 Enduro', 'enduro', 300, 2], ['Ferox 500 Enduro', 'enduro', 500, 4], ['Ferox 890 Aventura', 'bigtrail', 890, 4], ['Ferox 1290 Aventura', 'bigtrail', 1290, 4], ['Ferox 525 Quad', 'atv', 525, 4], ['Ferox 150 Cross', 'cross', 150, 2], ['Ferox 250 Cross 2T', 'cross', 250, 2], ['Ferox 250 Fábrica', 'cross', 250, 4], ['Ferox 450 Fábrica', 'cross', 450, 4], ['Ferox 150 Enduro', 'enduro', 150, 2], ['Ferox 250 Clássica', 'classica', 250, 2]] },
+  { id: 'rubra', name: 'Rubra', from: 'Japão', col: '#e3101b', sec: '#f2f2f2', m: [['Rubra 110 Kids', 'mini', 110, 4], ['Rubra 150 Cross', 'mini', 150, 4], ['Rubra 230 Trilha', 'trilha', 230, 4], ['Rubra 250 Cross', 'cross', 250, 4], ['Rubra 450 Cross', 'cross', 450, 4], ['Rubra 450 Enduro', 'enduro', 450, 4], ['Rubra 300 Trilha', 'trilha', 300, 4], ['Rubra 1100 Aventura', 'bigtrail', 1100, 4], ['Rubra 420 Quad', 'atv', 420, 4], ['Rubra 125 Cross', 'cross', 125, 2], ['Rubra 250 Cross 2T', 'cross', 250, 2], ['Rubra 450 Fábrica', 'cross', 450, 4], ['Rubra 250 Clássica', 'classica', 250, 2], ['Rubra 500 Clássica', 'classica', 500, 2], ['Rubra 125 Pit', 'pit', 125, 4], ['Rubra 700 Quad', 'atv', 700, 4]] },
+  { id: 'azura', name: 'Azura', from: 'Japão', col: '#1a4fd6', sec: '#f2f2f2', m: [['Azura 65 Mini', 'mini', 65, 2], ['Azura 85 Cross', 'mini', 85, 2], ['Azura 125 Cross', 'cross', 125, 2], ['Azura 250 Cross', 'cross', 250, 4], ['Azura 450 Cross', 'cross', 450, 4], ['Azura 250 Enduro', 'enduro', 250, 4], ['Azura 250 Trilha', 'trilha', 250, 4], ['Azura 700 Aventura', 'bigtrail', 700, 4], ['Azura 700 Quad', 'atv', 700, 4], ['Azura 450 Fábrica', 'cross', 450, 4], ['Azura 250 Fábrica', 'cross', 250, 4], ['Azura 250 Clássica', 'classica', 250, 2], ['Azura 125 Clássica', 'classica', 125, 2], ['Azura 300 Enduro 2T', 'enduro', 300, 2], ['Azura 125 Pit', 'pit', 125, 4]] },
+  { id: 'verdan', name: 'Verdan', from: 'Japão', col: '#3fbf2a', sec: '#121212', m: [['Verdan 110 Mini', 'mini', 110, 4], ['Verdan 140 Trilha', 'trilha', 140, 4], ['Verdan 250 Cross', 'cross', 250, 4], ['Verdan 450 Cross', 'cross', 450, 4], ['Verdan 300 Trilha', 'trilha', 300, 4], ['Verdan 650 Aventura', 'bigtrail', 650, 4], ['Verdan 450 Quad', 'atv', 450, 4], ['Verdan 85 Cross', 'mini', 85, 2], ['Verdan 125 Cross', 'cross', 125, 2], ['Verdan 450 Fábrica', 'cross', 450, 4], ['Verdan 500 Clássica', 'classica', 500, 2], ['Verdan 250 Enduro', 'enduro', 250, 4], ['Verdan 140 Pit', 'pit', 140, 4]] },
+  { id: 'nordvik', name: 'Nordvik', from: 'Suécia', col: '#f4f4f4', sec: '#1d3f8f', m: [['Nordvik 65 Mini', 'mini', 65, 2], ['Nordvik 85 Cross', 'mini', 85, 2], ['Nordvik 125 Cross', 'cross', 125, 2], ['Nordvik 250 Cross', 'cross', 250, 2], ['Nordvik 450 Cross', 'cross', 450, 4], ['Nordvik 300 Enduro', 'enduro', 300, 2], ['Nordvik 701 Aventura', 'bigtrail', 701, 4], ['Nordvik 150 Cross', 'cross', 150, 2], ['Nordvik 350 Cross', 'cross', 350, 4], ['Nordvik 450 Fábrica', 'cross', 450, 4], ['Nordvik 500 Enduro', 'enduro', 500, 4], ['Nordvik 250 Clássica', 'classica', 250, 2]] },
+  { id: 'brava', name: 'Brava', from: 'Espanha', col: '#c8102e', sec: '#151515', m: [['Brava 65 Mini', 'mini', 65, 2], ['Brava 250 Cross', 'cross', 250, 4], ['Brava 350 Enduro', 'enduro', 350, 4], ['Brava 450 Cross', 'cross', 450, 4], ['Brava 300 Enduro', 'enduro', 300, 2], ['Brava 85 Cross', 'mini', 85, 2], ['Brava 125 Cross', 'cross', 125, 2], ['Brava 300 Cross 2T', 'cross', 300, 2], ['Brava 450 Fábrica', 'cross', 450, 4], ['Brava 250 Trilha', 'trilha', 250, 4]] },
+  { id: 'tropeiro', name: 'Tropeiro', from: 'Brasil', col: '#f2c200', sec: '#151515', m: [['Tropeiro 90 Mini', 'mini', 90, 4], ['Tropeiro 125 Trilha', 'trilha', 125, 4], ['Tropeiro 150 Cross', 'cross', 150, 4], ['Tropeiro 250 Cross', 'cross', 250, 4], ['Tropeiro 250 Quad', 'atv', 250, 4], ['Tropeiro 160 Pit', 'pit', 160, 4], ['Tropeiro 190 Pit', 'pit', 190, 4], ['Tropeiro 300 Trilha', 'trilha', 300, 4], ['Tropeiro 450 Cross', 'cross', 450, 4], ['Tropeiro 250 Enduro', 'enduro', 250, 4]] },
+  { id: 'tormenta', name: 'Tormenta', from: 'Itália', col: '#b0001a', sec: '#1a1a1a', m: [['Tormenta 125 Cross', 'cross', 125, 2], ['Tormenta 144 Cross', 'cross', 144, 2], ['Tormenta 250 Cross 2T', 'cross', 250, 2], ['Tormenta 300 Cross 2T', 'cross', 300, 2], ['Tormenta 250 Fábrica', 'cross', 250, 4], ['Tormenta 450 Fábrica', 'cross', 450, 4], ['Tormenta 300 Enduro', 'enduro', 300, 2]] },
+  { id: 'volpe', name: 'Volpe', from: 'Itália', col: '#6a2bd9', sec: '#f2f2f2', m: [['Volpe 50 Mini', 'mini', 50, 2], ['Volpe 85 Cross', 'mini', 85, 2], ['Volpe 125 Cross', 'cross', 125, 2], ['Volpe 250 Cross', 'cross', 250, 4], ['Volpe 450 Cross', 'cross', 450, 4], ['Volpe 250 Enduro', 'enduro', 250, 2], ['Volpe 500 Trilha', 'trilha', 500, 4]] },
+  { id: 'kaiser', name: 'Kaiser', from: 'Alemanha', col: '#202226', sec: '#e6c200', m: [['Kaiser 250 Cross', 'cross', 250, 4], ['Kaiser 450 Cross', 'cross', 450, 4], ['Kaiser 501 Enduro', 'enduro', 501, 4], ['Kaiser 701 Aventura', 'bigtrail', 701, 4], ['Kaiser 1250 Aventura', 'bigtrail', 1250, 4], ['Kaiser 570 Quad', 'atv', 570, 4]] },
+  { id: 'dragao', name: 'Dragão', from: 'China', col: '#00a36c', sec: '#111111', m: [['Dragão 110 Pit', 'pit', 110, 4], ['Dragão 125 Pit', 'pit', 125, 4], ['Dragão 150 Pit', 'pit', 150, 4], ['Dragão 190 Pit', 'pit', 190, 4], ['Dragão 250 Trilha', 'trilha', 250, 4], ['Dragão 250 Cross', 'cross', 250, 4], ['Dragão 200 Quad', 'atv', 200, 4]] },
+  { id: 'tupa', name: 'Tupã', from: 'Brasil', col: '#ff2d87', sec: '#151515', m: [['Tupã 140 Pit', 'pit', 140, 4], ['Tupã 160 Pit', 'pit', 160, 4], ['Tupã 230 Trilha', 'trilha', 230, 4], ['Tupã 250 Cross', 'cross', 250, 4], ['Tupã 300 Enduro', 'enduro', 300, 2]] },
+  { id: 'lendaria', name: 'Lendária', from: 'EUA', col: '#e8e2d0', sec: '#c0392b', m: [['Lendária 80 Clássica', 'classica', 80, 2], ['Lendária 125 Clássica', 'classica', 125, 2], ['Lendária 250 Clássica', 'classica', 250, 2], ['Lendária 500 Clássica', 'classica', 500, 2], ['Lendária 400 Clássica', 'classica', 400, 4]] },
   /* elétricas: [nome, 'eletrica', kW de pico, 0, peso kg, km/h] — marcas inventadas, no estilo das bikes elétricas de trilha */
-  { id: 'zunido', name: 'Zunido', from: 'China', col: '#8f98a3', sec: '#141414', m: [['Zunido Abelha Leve', 'eletrica', 6, 0, 50, 75], ['Zunido Abelha Ultra', 'eletrica', 12.5, 0, 70, 90], ['Zunido Tempestade', 'eletrica', 22.5, 0, 120, 110]] },
-  { id: 'ferrao', name: 'Ferrão', from: 'China', col: '#21c4d6', sec: '#141414', m: [['Ferrão Mini', 'eletrica', 4, 0, 42, 55], ['Ferrão Sting R', 'eletrica', 8, 0, 60, 85], ['Ferrão MX', 'eletrica', 10, 0, 65, 90], ['Ferrão XXX', 'eletrica', 15, 0, 75, 100]] },
-  { id: 'ionica', name: 'Iônica', from: 'Israel', col: '#e8e8e8', sec: '#e4002b', m: [['Iônica IN 10', 'eletrica', 10, 0, 68, 90], ['Iônica Cross 20', 'eletrica', 20, 0, 95, 105]] },
-  { id: 'serrana', name: 'Serrana', from: 'Brasil', col: '#0f2f6b', sec: '#ff8a00', m: [['Serrana 110 Mini', 'mini', 110, 4], ['Serrana 150 Trilha', 'trilha', 150, 4], ['Serrana 230 Trilha', 'trilha', 230, 4], ['Serrana 250 Cross', 'cross', 250, 4]] },
+  { id: 'zunido', name: 'Zunido', from: 'China', col: '#8f98a3', sec: '#141414', m: [['Zunido Abelha Leve', 'eletrica', 6, 0, 50, 75], ['Zunido Abelha Ultra', 'eletrica', 12.5, 0, 70, 90], ['Zunido Tempestade', 'eletrica', 22.5, 0, 120, 110], ['Zunido Abelha Kids', 'eletrica', 3, 0, 36, 45]] },
+  { id: 'ferrao', name: 'Ferrão', from: 'China', col: '#21c4d6', sec: '#141414', m: [['Ferrão Mini', 'eletrica', 4, 0, 42, 55], ['Ferrão Sting R', 'eletrica', 8, 0, 60, 85], ['Ferrão MX', 'eletrica', 10, 0, 65, 90], ['Ferrão XXX', 'eletrica', 15, 0, 75, 100], ['Ferrão Enduro X', 'eletrica', 18, 0, 85, 105]] },
+  { id: 'ionica', name: 'Iônica', from: 'Israel', col: '#e8e8e8', sec: '#e4002b', m: [['Iônica IN 10', 'eletrica', 10, 0, 68, 90], ['Iônica Cross 20', 'eletrica', 20, 0, 95, 105], ['Iônica Mini 5', 'eletrica', 5, 0, 45, 60]] },
+  { id: 'serrana', name: 'Serrana', from: 'Brasil', col: '#0f2f6b', sec: '#ff8a00', m: [['Serrana 110 Mini', 'mini', 110, 4], ['Serrana 150 Trilha', 'trilha', 150, 4], ['Serrana 230 Trilha', 'trilha', 230, 4], ['Serrana 250 Cross', 'cross', 250, 4], ['Serrana 125 Pit', 'pit', 125, 4], ['Serrana 450 Cross', 'cross', 450, 4], ['Serrana 300 Quad', 'atv', 300, 4], ['Serrana 250 Enduro', 'enduro', 250, 4]] },
 ];
 function makeSpec(brand, m) {
-  const [name, cat, cc, st] = m, two = st === 2, atv = cat === 'atv';
+  const [name, cat, cc, st] = m, two = st === 2, atv = cat === 'atv', fab = /Fábrica/.test(name);
   if (cat === 'eletrica') return makeEV(brand, m);
-  const kw = cc * (two ? .175 : .128) * { mini: .9, cross: 1, enduro: .9, trilha: .62, bigtrail: .78, atv: .72 }[cat];
-  const mass = { mini: 48 + cc * .13, cross: 90 + cc * .045, enduro: 100 + cc * .035, trilha: 105 + cc * .06, bigtrail: 165 + cc * .045, atv: 165 + cc * .06 }[cat];
-  const scale = cat === 'mini' ? clamp(.6 + cc / 520, .62, .9) : cat === 'bigtrail' ? 1.07 : cat === 'trilha' ? .95 : 1;
-  const travel = { mini: .24, cross: .31, enduro: .3, trilha: .23, bigtrail: .21, atv: .22 }[cat] * (atv ? 1 : scale);
-  const cap = { mini: 11 + cc * .11, cross: 29 + cc * .018, enduro: 30 + cc * .01, trilha: 22 + cc * .025, bigtrail: 44 + cc * .008, atv: 21 + cc * .018 }[cat];
+  const kw = cc * (two ? .175 : .128) * { mini: .9, cross: 1, enduro: .9, trilha: .62, bigtrail: .78, atv: .72, classica: .84, pit: .68 }[cat] * (fab ? 1.07 : 1);
+  const mass = { mini: 48 + cc * .13, cross: 90 + cc * .045, enduro: 100 + cc * .035, trilha: 105 + cc * .06, bigtrail: 165 + cc * .045, atv: 165 + cc * .06, classica: 98 + cc * .05, pit: 60 + cc * .1 }[cat] - (fab ? 4 : 0);
+  const scale = cat === 'pit' ? .8 : cat === 'mini' ? clamp(.6 + cc / 520, .62, .9) : cat === 'bigtrail' ? 1.07 : cat === 'trilha' ? .95 : 1;
+  const travel = { mini: .24, cross: .31, enduro: .3, trilha: .23, bigtrail: .21, atv: .22, classica: .27, pit: .2 }[cat] * (atv ? 1 : scale) * (fab ? 1.03 : 1);
+  const cap = { mini: 11 + cc * .11, cross: 29 + cc * .018, enduro: 30 + cc * .01, trilha: 22 + cc * .025, bigtrail: 44 + cc * .008, atv: 21 + cc * .018, classica: 27 + cc * .016, pit: 15 + cc * .06 }[cat];
   const rider = cat === 'mini' ? 50 + cc * .15 : 74, M = mass + rider;
   const vdrag = Math.cbrt(kw * 1000 * .8 / (.5 * 1.2 * .75));
   const sp = { brand, name, cat, cc, two, atv, kw, hp: Math.round(kw * 1.36), mass: Math.round(mass), m: M, scale, travel, vmax: Math.min(cap, vdrag),
     wb: (atv ? 1.24 : 1.48) * scale, r: (atv ? .28 : .36) * scale, axY: (atv ? -.33 : -.29) * scale,
-    trick: { mini: 1.1, cross: 1, enduro: .9, trilha: .75, bigtrail: .5, atv: .65 }[cat], land: { mini: 1, cross: 1, enduro: .95, trilha: .85, bigtrail: .7, atv: .9 }[cat],
-    lat: atv ? 1.1 : 1, air: { mini: 1.1, cross: 1, enduro: .9, trilha: .8, bigtrail: .6, atv: .7 }[cat], rpmMax: two ? 13000 : 11500 };
+    trick: { mini: 1.1, cross: 1, enduro: .9, trilha: .75, bigtrail: .5, atv: .65, classica: .92, pit: 1.05 }[cat], land: { mini: 1, cross: 1, enduro: .95, trilha: .85, bigtrail: .7, atv: .9, classica: .88, pit: .9 }[cat] * (fab ? 1.04 : 1),
+    lat: atv ? 1.1 : 1, air: { mini: 1.1, cross: 1, enduro: .9, trilha: .8, bigtrail: .6, atv: .7, classica: .95, pit: 1.05 }[cat], rpmMax: two ? 13000 : 11500 };
   sp.P = kw * 1000 * .82; sp.Fmax = M * 9.81 * (atv ? .8 : .95); sp.k = (M * 9.81 / 2) / (travel * .32); sp.c0 = (M * 9.81 / 2) / sp.k;
   sp.aY = sp.axY + travel - sp.c0; sp.dc = 2 * .32 * Math.sqrt(sp.k * M / 2); sp.dr = sp.dc * 1.4; sp.I = M * Math.pow(.56 * scale, 2);
   /* suspensão traseira mais alta e com mais curso (como nas motos de motocross); quadriciclo continua igual */
@@ -451,7 +459,7 @@ function makeSpec(brand, m) {
   sp.dcr = 2 * .32 * Math.sqrt(sp.kr * M / 2); sp.drr = sp.dcr * 1.4;
   sp.drop = (sp.aY - travel + sp.c0) - (sp.aYr - sp.tr + sp.c0r); sp.rake = Math.atan2(sp.drop, sp.wb);
   sp.W = [{ t: sp.tr, k: sp.kr, aY: sp.aYr, dc: sp.dcr, dr: sp.drr, c0: sp.c0r }, { t: sp.travel, k: sp.k, aY: sp.aY, dc: sp.dc, dr: sp.dr, c0: sp.c0 }];
-  sp.landV = { mini: 13, cross: 15, enduro: 14, trilha: 11, bigtrail: 9.5, atv: 12 }[cat];
+  sp.landV = { mini: 13, cross: 15, enduro: 14, trilha: 11, bigtrail: 9.5, atv: 12, classica: 13, pit: 11 }[cat] * (fab ? 1.05 : 1);
   return sp;
 }
 /* moto elétrica: força total desde zero, uma marcha só, sem embreagem e sem escapamento */
@@ -468,7 +476,7 @@ function makeEV(brand, m) {
   sp.W = [{ t: sp.tr, k: sp.kr, aY: sp.aYr, dc: sp.dcr, dr: sp.drr, c0: sp.c0r }, { t: sp.travel, k: sp.k, aY: sp.aY, dc: sp.dc, dr: sp.dr, c0: sp.c0 }];
   return sp;
 }
-const gearsOf = sp => sp.ev ? 1 : sp.cat === 'mini' ? 4 : sp.cat === 'bigtrail' ? 6 : 5;
+const gearsOf = sp => sp.ev ? 1 : sp.cat === 'mini' || sp.cat === 'pit' ? 4 : sp.cat === 'bigtrail' ? 6 : 5;
 const ALL = []; BRANDS.forEach(b => b.m.forEach(m => ALL.push(makeSpec(b, m))));
 const RIDERS = [
   { id: 'rafa', name: 'Rafa Lima', from: 'Brasil', num: 22, jersey: '#e6e9ee', acc: '#1d2a6b', acc2: '#2fa8e0', pants: '#e6e9ee', helmet: '#7d838c', glove: '#2a9aa6', boot: '#e9e9e9', perk: 'Estilo no ar: whip mais forte', trick: 1.1 },
@@ -480,6 +488,13 @@ const RIDERS = [
   { id: 'duda', acc: '#222222', acc2: '#ffffff', glove: '#ff6a00', name: 'Duda Santos', from: 'Brasil', num: 7, jersey: '#ff6a00', pants: '#222', helmet: '#ff6a00', perk: 'Mais velocidade final', speed: 1.04 },
   { id: 'max', acc: '#e9a750', acc2: '#8a8f98', glove: '#222222', name: 'Max Weber', from: 'Alemanha', num: 19, jersey: '#2a2a2e', pants: '#8a8f98', helmet: '#e9a750', perk: 'Equilibrado em tudo' },
   { id: 'nina', acc: '#151515', acc2: '#f2f2f2', glove: '#7b3ff2', name: 'Nina Costa', from: 'Portugal', num: 66, jersey: '#7b3ff2', pants: '#151515', helmet: '#f2f2f2', perk: 'Levanta rápido depois da queda', recover: 1.6 },
+  { id: 'bia', acc: '#ffffff', acc2: '#00b3a4', glove: '#00b3a4', name: 'Bia Ferraz', from: 'Brasil', num: 14, jersey: '#ff3d6e', pants: '#ffffff', helmet: '#00b3a4', perk: 'Mais aderência nas curvas', grip: 1.06, land: 1.05 },
+  { id: 'theo', acc: '#ffd400', acc2: '#151515', glove: '#ffd400', name: 'Theo Van Dijk', from: 'Holanda', num: 84, jersey: '#ff7a00', pants: '#151515', helmet: '#ffd400', perk: 'Rei da areia: mais força na areia', grip: 1.04, speed: 1.02 },
+  { id: 'luca', acc: '#ffffff', acc2: '#d40000', glove: '#d40000', name: 'Luca Bianchi', from: 'Itália', num: 9, jersey: '#d40000', pants: '#ffffff', helmet: '#151515', perk: 'Largada e velocidade', start: 1.1, speed: 1.02 },
+  { id: 'cody', acc: '#0a2a66', acc2: '#ffffff', glove: '#d40000', name: 'Cody Hart', from: 'EUA', num: 1, jersey: '#0a2a66', pants: '#d40000', helmet: '#ffffff', perk: 'Campeão: equilibrado e rápido', speed: 1.02, land: 1.05 },
+  { id: 'mika', acc: '#151515', acc2: '#7fe0ff', glove: '#7fe0ff', name: 'Mika Laine', from: 'Finlândia', num: 47, jersey: '#e8f6ff', pants: '#151515', helmet: '#7fe0ff', perk: 'Controle no ar e na neve', air: 1.1, grip: 1.03 },
+  { id: 'tiago', acc: '#2e7d32', acc2: '#ffd400', glove: '#2e7d32', name: 'Tiago Rocha', from: 'Brasil', num: 52, jersey: '#ffd400', pants: '#2e7d32', helmet: '#2e7d32', perk: 'Manobras com estilo', trick: 1.15 },
+  { id: 'eva', acc: '#151515', acc2: '#ff9ad5', glove: '#151515', name: 'Eva Moreno', from: 'Espanha', num: 72, jersey: '#151515', pants: '#ff9ad5', helmet: '#ff9ad5', perk: 'Levanta rápido e pousa bem', recover: 1.3, land: 1.08 },
 ];
 const TRACKS = [
   { id: 'vale', name: 'Vale Vermelho', surf: 'Argila firme', desc: 'Pista de terra batida com berms altos e saltos duplos.', mu: 1.05, rr: .012, seed: 11,
@@ -528,6 +543,19 @@ const TRACKS = [
     pts: [[0, 0], [110, 0], [160, 30], [160, 90], [110, 120], [50, 110], [0, 140], [-60, 160], [-120, 120], [-130, 60], [-80, 30], [-110, -10], [-50, -15]],
     sky: ['#2f8fe0', '#d6f0fb'], fog: '#cfe8f3', sun: '#fff6e0', sunI: 1.95, hemi: ['#d9f1ff', '#9a8660'], dirt: '#d8c08a', dirt2: '#eedcab', grass: '#d2c592', grass2: '#bcae78', tree: '#3f6b2e', trees: .35, dust: '#f3e3b8' },
 ];
+TRACKS.push(
+  { id: 'outono', name: 'Bosque de Outono', surf: 'Terra fofa com folhas', desc: 'Árvores laranja, terra fofa e curvas rápidas no meio do bosque.', mu: .94, rr: .018, seed: 239,
+    pts: [[0, 0], [120, -5], [175, 35], [160, 95], [190, 150], [130, 190], [60, 160], [10, 195], [-60, 175], [-110, 120], [-80, 70], [-140, 30], [-80, -15]],
+    sky: ['#6a8fc0', '#f0dcc0'], fog: '#e0c8a8', sun: '#ffd9a0', sunI: 1.6, hemi: ['#f4dcc0', '#4a3424'], dirt: '#5a3e2a', dirt2: '#76553a', grass: '#8a7a3a', grass2: '#a8863e', tree: '#c8641e', trees: 1.8, dust: '#8f7458' },
+  { id: 'alpes', name: 'Montanha Alpina', surf: 'Terra e grama de montanha', desc: 'Pista no alto da montanha: subidas fortes, descidas longas e saltos com vista.', mu: .97, rr: .015, seed: 251,
+    pts: [[0, 0], [130, 10], [200, 70], [170, 140], [100, 120], [70, 180], [-10, 200], [-80, 160], [-60, 100], [-140, 90], [-170, 30], [-100, -20]],
+    sky: ['#2c78d8', '#e4f0fa'], fog: '#d6e6f4', sun: '#fffaf0', sunI: 1.95, hemi: ['#e0efff', '#4a5a3a'], dirt: '#5e4a38', dirt2: '#7a644e', grass: '#5aa040', grass2: '#7cbc52', tree: '#1f4a2a', trees: .8, dust: '#a8957e' },
+  { id: 'salinas', name: 'Deserto de Sal', surf: 'Crosta de sal dura', desc: 'Chão branco e duro, muita aderência e retas enormes para acelerar tudo.', mu: 1.1, rr: .011, seed: 263,
+    pts: [[0, 0], [180, 0], [230, 60], [180, 120], [230, 180], [150, 220], [60, 180], [-20, 210], [-110, 170], [-90, 100], [-170, 60], [-120, -10]],
+    sky: ['#3f8ee8', '#f4f6f8'], fog: '#eef1f4', sun: '#ffffff', sunI: 2.1, hemi: ['#f0f6ff', '#b8b0a4'], dirt: '#d8d2c8', dirt2: '#ece8e0', grass: '#cfc8bb', grass2: '#bdb5a6', tree: '#6a7a4a', trees: .1, dust: '#f4f0ea' },
+  { id: 'ilha', name: 'Ilha Tropical', surf: 'Terra vermelha úmida', desc: 'Calor, mato alto e terra vermelha que gruda. Tem trechos com lama.', mu: .88, rr: .02, seed: 277,
+    pts: [[0, 0], [110, 0], [160, 40], [140, 100], [180, 150], [120, 190], [50, 160], [10, 120], [-50, 160], [-120, 140], [-140, 70], [-90, 20]],
+    sky: ['#1f8fe8', '#d0f2f8'], fog: '#c8eaee', sun: '#fff4d8', sunI: 2.0, hemi: ['#d8f6ff', '#5a3422'], dirt: '#8e3e22', dirt2: '#ac5634', grass: '#3d9a3a', grass2: '#56b04a', tree: '#1e6a2a', trees: 2.2, dust: '#b06a48' });
 const TRICKS = { cancan: 'Can-can', superman: 'Superman', nacnac: 'Nac-nac', heel: 'Heel clicker', nohander: 'No hander', cliff: 'Cliffhanger', seat: 'Seat grab', lazy: 'Lazy boy' };
 const TPTS = { cancan: 500, superman: 900, nacnac: 600, heel: 700, nohander: 650, cliff: 1000, seat: 450, lazy: 950 };
 
@@ -975,9 +1003,9 @@ function buildVehicle(sp, rider, ghost) {
     const muf = limbMesh(.065, .06, big ? M('#9ca1a8', .3, .8) : M('#c8ccd2', .35, .7)); seg(muf, new V3(-.48, .1, .19), new V3(-.98, .27, .19)); vis.add(muf); }
     vis.add(extr([[-.18, .33], [-1.1, .27], [-1.14, .2], [-.64, .12], [-.4, 0], [-.16, .12]], .27, mC));
     vis.add(extr(big ? [[-.05, .46], [.42, .52], [.56, .26], [.34, -.02], [-.02, .14]] : [[0, .38], [.36, .4], [.46, .22], [.32, 0], [.06, .12]], big ? .5 : .36, mC));
-    vis.add(extr(big ? [[.4, .36], [.7, .3], [.85, .12], [.78, .1], [.62, .2], [.42, .26]] : [[.36, .30], [.62, .33], [1.02, .22], [1.06, .15], [.62, .24], [.38, .22]], .15, cat === 'cross' || cat === 'mini' || cat === 'eletrica' ? mC : mS));
+    vis.add(extr(big ? [[.4, .36], [.7, .3], [.85, .12], [.78, .1], [.62, .2], [.42, .26]] : [[.36, .30], [.62, .33], [1.02, .22], [1.06, .15], [.62, .24], [.38, .22]], .15, cat === 'cross' || cat === 'mini' || cat === 'eletrica' || cat === 'classica' || cat === 'pit' ? mC : mS));
     vis.add(extr(big ? [[.16, .52], [-.3, .5], [-.3, .58], [-.82, .5], [-.84, .42], [.16, .44]] : [[.14, .4 - (low ? .04 : 0)], [-.8, .34 - (low ? .04 : 0)], [-.82, .29 - (low ? .04 : 0)], [.12, .33 - (low ? .04 : 0)]], .23, new THREE.MeshStandardMaterial({ map: TX.seat().map, normalMap: TX.seat().nrm, roughness: .75 })));
-    if (cat === 'cross' || cat === 'mini' || cat === 'eletrica' || (sp.cc < 250 && !big)) { const fp = extr([[.45, .52], [.6, .5], [.55, .28], [.42, .32]], .22, mPlate); vis.add(fp); const fn = new THREE.Mesh(new THREE.PlaneGeometry(.17, .17), new THREE.MeshStandardMaterial({ map: numT })); fn.position.set(.6, .41, 0); fn.rotation.y = Math.PI / 2; fn.rotation.x = .2; vis.add(fn); }
+    if (cat === 'cross' || cat === 'mini' || cat === 'eletrica' || cat === 'classica' || cat === 'pit' || (sp.cc < 250 && !big)) { const fp = extr([[.45, .52], [.6, .5], [.55, .28], [.42, .32]], .22, mPlate); vis.add(fp); const fn = new THREE.Mesh(new THREE.PlaneGeometry(.17, .17), new THREE.MeshStandardMaterial({ map: numT })); fn.position.set(.6, .41, 0); fn.rotation.y = Math.PI / 2; fn.rotation.x = .2; vis.add(fn); }
     else { const hl = box(.08, .2, .22, mS, .53, .36, 0); hl.rotation.z = -.35; vis.add(hl); const lamp = new THREE.Mesh(new THREE.CircleGeometry(.07, 16), new THREE.MeshStandardMaterial({ color: '#fff6d8', emissive: '#fff2c0', emissiveIntensity: .8 })); lamp.position.set(.58, .37, 0); lamp.rotation.y = Math.PI / 2; vis.add(lamp); }
     if (big) { const ws = new THREE.Mesh(new THREE.PlaneGeometry(.34, .32), new THREE.MeshStandardMaterial({ color: '#a9c7dd', transparent: true, opacity: .45, side: THREE.DoubleSide })); ws.position.set(.56, .6, 0); ws.rotation.set(0, Math.PI / 2, -.35); vis.add(ws); [-1, 1].forEach(sd => vis.add(box(.48, .36, .2, M('#7d8188', .4, .7), -.72, .2, sd * .33))); vis.add(box(.32, .1, .34, mBlack, -.25, -.37, 0)); }
     if (cat === 'enduro' || big) [-1, 1].forEach(sd => vis.add(box(.12, .05, .06, mS, .3, .62, sd * .41)));
@@ -1431,7 +1459,7 @@ function lostTricks() { trick.list = []; trick.pts = 0; trick.whipMax = 0; trick
 let bots = [];
 function makeBots(n, roster) {
   bots.forEach(b => scene.remove(b.V.root)); bots = [];
-  const pool = RIDERS.filter(r => r.id !== RD.id), cat = SP.cat === 'atv' ? ['atv'] : SP.ev ? ['eletrica'] : SP.cat === 'mini' ? ['mini'] : ['cross', 'enduro'];
+  const pool = RIDERS.filter(r => r.id !== RD.id), cat = SP.cat === 'atv' ? ['atv'] : SP.ev ? ['eletrica'] : SP.cat === 'mini' ? ['mini'] : SP.cat === 'pit' ? ['pit'] : SP.cat === 'classica' ? ['classica'] : ['cross', 'enduro'];
   const models = ALL.filter(s => cat.includes(s.cat) && s.name !== SP.name);
   for (let i = 0; i < n; i++) {
     const R0 = roster && roster[i], sp = R0 ? R0.sp : models[(i * 3 + 1) % models.length], rd = R0 ? R0.rd : pool[i % pool.length], V = buildVehicle(sp, rd); scene.add(V.root); attachXbot(V, true);
@@ -1545,7 +1573,7 @@ function respawn() {
 }
 let lastGear = -1; let bigT = 0; function big(t, s, dur) { const e = $('#big'); e.textContent = t; if (s) { const sm = document.createElement('small'); sm.textContent = s; e.appendChild(sm); } bigT = dur || 0; }
 function finishQuali() {
-  state = 'done'; const my = bestLapRun || raceT, pool = RIDERS.filter(r => r.id !== RD.id), cat = SP.cat === 'atv' ? ['atv'] : SP.ev ? ['eletrica'] : SP.cat === 'mini' ? ['mini'] : ['cross', 'enduro'], models = ALL.filter(s => cat.includes(s.cat) && s.name !== SP.name), nB = +save.bots;
+  state = 'done'; const my = bestLapRun || raceT, pool = RIDERS.filter(r => r.id !== RD.id), cat = SP.cat === 'atv' ? ['atv'] : SP.ev ? ['eletrica'] : SP.cat === 'mini' ? ['mini'] : SP.cat === 'pit' ? ['pit'] : SP.cat === 'classica' ? ['classica'] : ['cross', 'enduro'], models = ALL.filter(s => cat.includes(s.cat) && s.name !== SP.name), nB = +save.bots;
   const roster = []; for (let i = 0; i < nB; i++) { const sp = models[(i * 3 + 1) % models.length], skill = .8 + (i % 4) * .045 + Math.random() * .04; roster.push({ sp, rd: pool[i % pool.length], skill, t: TR.L / (sp.vmax * skill * .58) * (.97 + Math.random() * .06) }); }
   const all = [{ me: true, name: RD.name, bike: SP.name, t: my }, ...roster.map(r => ({ name: r.rd.name, bike: r.sp.name, t: r.t, r }))].sort((a, b) => a.t - b.t);
   WK = { phase: 'race', roster: all.filter(x => !x.me).map(x => x.r), myPos: all.findIndex(x => x.me) + 1 };
@@ -1604,7 +1632,7 @@ let bestLapRun = null;
 /* ================= Campeonato: uma etapa em cada pista, pontos como no motocross de verdade ================= */
 const CH = { on: false, roster: null }, CPTS = [25, 22, 20, 18, 16, 15, 14, 13, 12, 11, 10, 9];
 function champNew() {
-  const sp = curSpec(), cat = sp.cat === 'atv' ? ['atv'] : sp.ev ? ['eletrica'] : sp.cat === 'mini' ? ['mini'] : ['cross', 'enduro'], models = ALL.filter(s => cat.includes(s.cat) && s.name !== sp.name), rd = curRider(), pool = RIDERS.filter(r => r.id !== rd.id), nB = Math.max(3, +save.bots || 5);
+  const sp = curSpec(), cat = sp.cat === 'atv' ? ['atv'] : sp.ev ? ['eletrica'] : sp.cat === 'mini' ? ['mini'] : sp.cat === 'pit' ? ['pit'] : sp.cat === 'classica' ? ['classica'] : ['cross', 'enduro'], models = ALL.filter(s => cat.includes(s.cat) && s.name !== sp.name), rd = curRider(), pool = RIDERS.filter(r => r.id !== rd.id), nB = Math.max(3, +save.bots || 5);
   const roster = []; for (let i = 0; i < nB; i++) roster.push({ sp: models[(i * 3 + 1) % models.length].name, rd: pool[i % pool.length].id, skill: +(.8 + (i % 4) * .045 + Math.random() * .04).toFixed(3) });
   const pts = { me: 0 }; roster.forEach(r => pts[r.rd] = 0); save.champ = { tracks: TRACKS.map(t => t.id).sort(() => Math.random() - .5).slice(0, 6), round: 0, roster, pts, me: rd.id, bike: sp.name }; store();
 }
@@ -1867,6 +1895,11 @@ function clodTick(dt) { for (let i = 0; i < CLODN; i++) { if (cLife[i] <= 0) con
 let markD = 0;
 function shiftGear(d) { if (!+save.manual || !SP || SP.ev || !(state === 'run' || state === 'count')) return; const GN = gearsOf(SP); pl.gear = clamp(pl.gear + d, 0, GN - 1); pl.shiftT = .2; vib(15); }
 ['tGup', 'tGdn'].forEach((id, k) => $('#' + id).addEventListener('pointerdown', e => { e.preventDefault(); shiftGear(k ? -1 : 1); }));
+/* ================= Extras 11: opções em abas ================= */
+function optTabs() { const G = { 'Gráficos e câmera': ['oQ', 'resInfo', 'oPost', 'oCam', 'oFov', 'oTilt', 'oShake', 'oSlow'], 'Pilotagem': ['oClu', 'oMan', 'oSens', 'oDamp', 'oMap', 'oAirA', 'oRut', 'oFat'], 'Corrida': ['oLaps', 'oBots', 'oDiff', 'oGate', 'oGh', 'oWx', 'oWind', 'oTod', 'oBumps', 'oWear'], 'Tela': ['oTags', 'oLb', 'oTel', 'oMapSz', 'oHudSz', 'oMph'], 'Som': ['oSnd', 'oMus', 'oAnn', 'oAmb', 'oVib'] };
+  const bar = $('#oTabs'); if (!bar || bar.childElementCount) return; const rows = {}; for (const k in G) rows[k] = G[k].map(id => { const e = $('#' + id); return e && (e.closest('.opt') || e); }).filter(Boolean);
+  const show = k => { save.oTab = k; store(); for (const g in rows) rows[g].forEach(r => r.style.display = k === 'Tudo' || k === g ? '' : 'none'); [...bar.children].forEach(b => b.classList.toggle('on', b.textContent === k)); };
+  ['Tudo', ...Object.keys(G)].forEach(k => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = k; b.onclick = () => show(k); bar.appendChild(b); }); show(save.oTab && (save.oTab === 'Tudo' || G[save.oTab]) ? save.oTab : 'Tudo'); }
 /* ================= Extras 10: motor morre no câmbio manual, óculos embaçando ================= */
 const STL = { on: 0, t: 0, k: 1 }, MST = { v: 0 };
 function stallTick(dt) { if (!SP || SP.ev || !+save.manual || state !== 'run') { STL.on = 0; STL.t = 0; STL.k = 1; return; }
@@ -2133,7 +2166,7 @@ function readInput(dt) {
     const map = [[0, 'cancan'], [1, 'superman'], [2, 'nacnac'], [3, 'heel'], [4, 'nohander'], [5, 'cliff']]; for (const [i, t] of map) if (bt(i)) tk = t; if (bt(9) && !padTrick) { padTrick = 1; togglePause(); } if (!bt(9)) padTrick = null; }
   if (pl.dmg >= 2 && state === 'run') steer += .05 * Math.min(pl.dmg - 1, 3) * pl.dmgS;
   pl.pre = K.KeyF || TK.pre || (gp && gp.buttons[11] && gp.buttons[11].pressed) ? 1 : 0;
-  trick.held = tk; { const em = +(save.map ?? 1); pl.thr += (Math.pow(gas, [1.5, 1, .75][em]) * STL.k - pl.thr) * Math.min(1, dt * [4.5, 8, 13][em]); } pl.brkR = brk; pl.brkF = brkF; pl.steer += (clamp(steer, -1, 1) - pl.steer) * Math.min(1, dt * [10, 7, 4.5][+(save.damp ?? 1)] * FAT.k); pl.lean += (clamp(lean, -1, 1) - pl.lean) * Math.min(1, dt * 7); pl.lat += (clamp(lat, -1, 1) - pl.lat) * Math.min(1, dt * 6); pl.clutch += (clu - pl.clutch) * Math.min(1, dt * (clu > pl.clutch ? 18 : 6));
+  trick.held = tk; { const em = +(save.map ?? 1); pl.thr += (Math.pow(gas, [1.5, 1, .75][em]) * STL.k - pl.thr) * Math.min(1, dt * [4.5, 8, 13][em]); } pl.brkR = brk; pl.brkF = brkF; pl.steer += (clamp(steer * [.7, 1, 1.3][+(save.sens ?? 1)], -1, 1) - pl.steer) * Math.min(1, dt * [10, 7, 4.5][+(save.damp ?? 1)] * FAT.k); pl.lean += (clamp(lean, -1, 1) - pl.lean) * Math.min(1, dt * 7); pl.lat += (clamp(lat, -1, 1) - pl.lat) * Math.min(1, dt * 6); pl.clutch += (clu - pl.clutch) * Math.min(1, dt * (clu > pl.clutch ? 18 : 6));
 }
 
 /* ================= Câmera, mapa e HUD ================= */
@@ -2229,7 +2262,7 @@ $('#oTel').value = save.tel || 0; $('#oTel').onchange = e => { save.tel = +e.tar
 $('#oDamp').value = save.damp ?? 1; $('#oDamp').onchange = e => { save.damp = +e.target.value; store(); }; $('#oMap').value = save.map ?? 1; $('#oMap').onchange = e => { save.map = +e.target.value; store(); }; $('#oRut').value = save.rutP ?? 1; $('#oRut').onchange = e => { save.rutP = +e.target.value; store(); };
 $('#oGate').value = save.gate || 0; $('#oGate').onchange = e => { save.gate = +e.target.value; store(); }; $('#oMapSz').value = save.mapSz ?? 1; $('#oMapSz').onchange = e => { save.mapSz = +e.target.value; store(); uiSize(); }; $('#oHudSz').value = save.hudSz ?? 1; $('#oHudSz').onchange = e => { save.hudSz = +e.target.value; store(); uiSize(); }; $('#oShake').value = save.shk ?? 1; $('#oShake').onchange = e => { save.shk = +e.target.value; store(); }; $('#oAmb').value = save.amb ?? 1; $('#oAmb').onchange = e => { save.amb = +e.target.value; store(); }; uiSize();
 $('#pReal').onclick = () => preset({ airA: 0, damp: 1, map: 1, rutP: 1, diff: 3, bumps: 2, tilt: 1, wear: 2, slow: 0, shk: 1, amb: 1, lb: 1, post: 1, fat: 1 }, 'Realismo máximo: sem ajudas, braço cansa, pista que se desgasta rápido, sulcos, muitas ondulações, rivais profissionais e efeitos de cinema'); $('#pEasy').onclick = () => preset({ airA: 1, damp: 2, map: 0, rutP: 0, diff: 0, bumps: 1, tilt: 0, fat: 0 }, 'Modo fácil: ajuda no ar, direção firme, motor suave e rivais fáceis'); $('#pSim').onclick = () => preset({ airA: 0, damp: 1, map: 1, rutP: 1, diff: 2, bumps: 2, tilt: 1, fat: 1 }, 'Modo simulação: sem ajudas, sulcos, muitas ondulações e rivais difíceis');
-$('#oFat').value = save.fat ?? 0; $('#oFat').onchange = e => { save.fat = +e.target.value; store(); }; $('#oSlow').value = save.slow ?? 1; $('#oSlow').onchange = e => { save.slow = +e.target.value; store(); };
+optTabs(); $('#oSens').value = save.sens ?? 1; $('#oSens').onchange = e => { save.sens = +e.target.value; store(); }; $('#oFat').value = save.fat ?? 0; $('#oFat').onchange = e => { save.fat = +e.target.value; store(); }; $('#oSlow').value = save.slow ?? 1; $('#oSlow').onchange = e => { save.slow = +e.target.value; store(); };
 $('#oWear').value = save.wear ?? 1; $('#oWear').onchange = e => { save.wear = +e.target.value; store(); };
 $('#oQ').value = save.q; $('#oCam').value = save.cam; $('#oLaps').value = save.laps; $('#oBots').value = save.bots; $('#oSnd').value = save.snd; $('#oMan').value = save.manual || 0; $('#oClu').value = save.clutch || 0; $('#oClu').onchange = e => { save.clutch = +e.target.value; store(); }; $('#oPost').value = save.post ?? 1; $('#oPost').onchange = e => { save.post = +e.target.value; store(); }; $('#oMan').onchange = e => { save.manual = +e.target.value; store(); };
 $('#oQ').onchange = e => { save.q = e.target.value; store(); resize(); buildWorld(); previewVehicle(); if (save.q !== 'low') { loadNature().then(() => natApply()); loadXbot().then(g => { if (g && PV && state === 'menu') attachXbot(PV); }); loadBikeModel().then(g => { if (g && PV && state === 'menu') attachBike(PV); }); } };
