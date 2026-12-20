@@ -2886,8 +2886,18 @@ async function findFile(list) { for (const f of list) { try { const r = await fe
 /* GitHub Pages: lista a pasta arte pelo GitHub e usa o .hdr de cada pista, mesmo com o nome original do Poly Haven */
 /* Arte no GitHub: procura em arte/<mapa> no repositório do jogo e também no Fantasy Studio do mesmo dono */
 const ghCache = {};
-function ghRepos() { const m = location.hostname.match(/^([^.]+)\.github\.io$/i); if (!m) return null; const owner = m[1], part = location.pathname.split('/').filter(Boolean)[0], me = part && !part.includes('.') ? part : owner + '.github.io', list = [me]; if (normName(me) !== 'fantasystudio') list.push('fantasy-studio'); return { owner, list }; }
-function ghList(owner, repo, dir) { const k = owner + '/' + repo + '/' + dir; if (!ghCache[k]) ghCache[k] = fetch('https://api.github.com/repos/' + owner + '/' + repo + '/contents/' + dir.split('/').map(encodeURIComponent).join('/')).then(r => r.ok ? r.json() : null).then(j => Array.isArray(j) ? j.map(f => ({ name: f.name, type: f.type, url: f.download_url, size: f.size })) : null).catch(() => null); return ghCache[k]; }
+/* a arte do jogo mora no repositório Fantasy-Mx-Studio; fora do github.io (arquivo baixado, prévia) ela vem de lá direto */
+const ART_HOME = { owner: 'brunotaketa', repo: 'Fantasy-Mx-Studio', br: 'main' };
+let artMan = null;
+function artManifest() { if (!artMan) artMan = (async () => { const raw = 'https://raw.githubusercontent.com/' + ART_HOME.owner + '/' + ART_HOME.repo + '/' + ART_HOME.br + '/', tries = /^https?:$/.test(location.protocol) ? [['', 'arte/lista.json'], [raw, raw + 'arte/lista.json']] : [[raw, raw + 'arte/lista.json']];
+  for (const [base, u] of tries) { try { const r = await fetch(u, { cache: 'no-cache' }); if (r.ok && !(r.headers.get('content-type') || '').includes('text/html')) { const j = await r.json(); if (j && j.arte) return { base, j }; } } catch { } } return null; })(); return artMan; }
+function ghRepos() { const m = location.hostname.match(/^([^.]+)\.github\.io$/i); if (!m) return { owner: ART_HOME.owner, list: [ART_HOME.repo] }; const owner = m[1], part = location.pathname.split('/').filter(Boolean)[0], me = part && !part.includes('.') ? part : owner + '.github.io', list = [me]; if (normName(me) !== 'fantasystudio') list.push('fantasy-studio'); return { owner, list }; }
+function ghList(owner, repo, dir) { const k = owner + '/' + repo + '/' + dir; if (!ghCache[k]) ghCache[k] = (async () => {
+  // 1) lista da arte (arte/lista.json): sem limite de consultas
+  const M = normName(repo) !== 'fantasystudio' ? await artManifest() : null; if (M && M.j[dir]) return M.j[dir].map(f => ({ name: f.name, type: f.type, size: f.size, url: f.type === 'file' ? M.base + (dir + '/' + f.name).split('/').map(encodeURIComponent).join('/') : null }));
+  // 2) API do GitHub (60 consultas por hora); a última resposta boa fica guardada no aparelho
+  const lk = 'ghls:' + k; try { const r = await fetch('https://api.github.com/repos/' + owner + '/' + repo + '/contents/' + dir.split('/').map(encodeURIComponent).join('/')); if (r.ok) { const j = await r.json(); if (Array.isArray(j)) { const v = j.map(f => ({ name: f.name, type: f.type, url: f.download_url, size: f.size })); try { localStorage.setItem(lk, JSON.stringify(v)); } catch { } return v; } } else if (r.status === 404) return null; } catch { }
+  try { return JSON.parse(localStorage.getItem(lk)); } catch { return null; } })(); return ghCache[k]; }
 const SKYKEYS = { colinas: ['colinas', 'vale'], pedreira: ['pedreira', 'dunas'], vulcao: ['vulcao', 'dunas'], mata: ['mata', 'floresta', 'pantano', 'vale'], serra: ['serra', 'vale'], cerrado: ['cerrado', 'vale'], praia: ['praia', 'dunas'], vale: ['vale'], dunas: ['dunas', 'deserto', 'desert'], pantano: ['pantano', 'lama', 'cloud', 'overcast'], neve: ['neve', 'snow', 'winter', 'inverno'] };
 async function artFor(id) {
   const g = ghRepos(); if (!g) return null;
