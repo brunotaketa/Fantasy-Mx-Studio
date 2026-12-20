@@ -1,0 +1,19 @@
+name: Atualizar lista da arte
+on:
+  push:
+    branches: [main]
+    paths: ['arte/**', '!arte/lista.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/lista_arte.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add arte/lista.json
+          git diff --cached --quiet || (git commit -m "Atualiza a lista da arte" && git push)
